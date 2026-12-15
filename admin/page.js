@@ -1,3 +1,4 @@
+
 "use client";
 
 export default function AdminLogin() {
@@ -22,6 +23,7 @@ export default function AdminLogin() {
         <h1 style={{color:"#d4af37"}}>
           BPL ADMIN
         </h1>
+
         <p>Admin Login Page</p>
         <p>Welcome to Balia Premier League</p>
       </div>
