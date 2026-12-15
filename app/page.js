@@ -6,75 +6,95 @@ export default function Home() {
       minHeight: "100vh",
       background: "#080808",
       color: "white",
-      padding: "25px 18px",
-      fontFamily: "Arial"
+      fontFamily: "Arial",
+      padding: "20px"
     }}>
       <header style={{
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        borderBottom: "1px solid #80651e",
-        paddingBottom: "20px"
+        borderBottom: "1px solid #b89635",
+        paddingBottom: "15px"
       }}>
-        <h2 style={{color:"#d4af37"}}>
-          BPL 🏆
-        </h2>
-        <span>☰ MENU</span>
+        <h2 style={{color:"#d4af37"}}>🏆 BPL</h2>
+        <span style={{color:"#d4af37"}}>☰ MENU</span>
       </header>
 
       <section style={{
-        textAlign:"center",
-        padding:"65px 5px"
+        textAlign: "center",
+        padding: "65px 5px"
       }}>
-        <p style={{color:"#d4af37"}}>
+        <p style={{color:"#d4af37",letterSpacing:"4px"}}>
           WELCOME TO
         </p>
 
         <h1 style={{
-          fontSize:"38px",
-          color:"#d4af37"
+          color:"#d4af37",
+          fontSize:"36px",
+          lineHeight:"1.2"
         }}>
           BALIA PREMIER LEAGUE
         </h1>
 
         <h2>eFOOTBALL TOURNAMENT</h2>
 
-        <p style={{color:"#bbbbbb",lineHeight:"1.7"}}>
-          Play with passion. Compete with pride.
-          Become a Champion.
+        <p style={{color:"#aaa",lineHeight:"1.8"}}>
+          Play With Passion. Compete With Pride.
+          Become A Champion.
         </p>
 
-        <button style={{
+        <div style={{
           background:"#d4af37",
           color:"#080808",
-          padding:"15px 28px",
-          border:"none",
-          borderRadius:"6px",
-          fontWeight:"bold"
+          padding:"15px",
+          borderRadius:"8px",
+          fontWeight:"bold",
+          marginTop:"25px"
         }}>
-          REGISTER NOW
-        </button>
+          PLAYER REGISTRATION
+        </div>
       </section>
 
       <section style={{
-        border:"1px solid #80651e",
+        border:"1px solid #b89635",
         borderRadius:"12px",
-        padding:"22px",
+        padding:"20px",
+        marginBottom:"20px",
         textAlign:"center"
       }}>
-        <h2 style={{color:"#d4af37"}}>
-          🏆 TOURNAMENT
-        </h2>
-        <p>Season 1 | Season 2</p>
+        <h2 style={{color:"#d4af37"}}>🏆 TOURNAMENT</h2>
+        <h3>SEASON 1 | SEASON 2</h3>
         <p>Fixtures • Results • Standings</p>
+      </section>
+
+      <section style={{
+        display:"grid",
+        gridTemplateColumns:"1fr 1fr",
+        gap:"12px"
+      }}>
+        {["PLAYERS","FIXTURES","MATCH RESULTS","CHAMPIONS"].map(item => (
+          <div key={item} style={{
+            border:"1px solid #80651e",
+            padding:"22px 8px",
+            textAlign:"center",
+            borderRadius:"10px",
+            color:"#d4af37",
+            fontWeight:"bold"
+          }}>
+            {item}
+          </div>
+        ))}
       </section>
 
       <footer style={{
         textAlign:"center",
-        marginTop:"55px",
+        marginTop:"50px",
+        padding:"20px",
+        borderTop:"1px solid #80651e",
         color:"#888"
       }}>
-        © Balia Premier League
+        © 2026 BALIA PREMIER LEAGUE
+        <p>Official eFootball Tournament</p>
       </footer>
     </main>
   );
