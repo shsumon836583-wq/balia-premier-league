@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -6,6 +5,71 @@ import { useState } from "react";
 export default function Home() {
   const [showForm, setShowForm] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const [form, setForm] = useState({
+    player_name: "",
+    district: "",
+    phone_number: "",
+    team_name: "",
+    efootball_user_id: ""
+  });
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+      if (!url || !key) {
+        throw new Error("Supabase configuration missing");
+      }
+
+      const response = await fetch(`${url}/rest/v1/players`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify({
+          ...form,
+          status: "pending"
+        })
+      });
+
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.message || "Registration failed");
+      }
+
+      setSubmitted(true);
+      setForm({
+        player_name: "",
+        district: "",
+        phone_number: "",
+        team_name: "",
+        efootball_user_id: ""
+      });
+    } catch (err) {
+      setError(err.message || "Connection error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const fields = [
+    ["player_name", "Player Name", "Enter your name"],
+    ["district", "District", "Enter your district"],
+    ["phone_number", "Phone Number", "Enter phone number"],
+    ["team_name", "Team Name", "Enter team name"],
+    ["efootball_user_id", "eFootball User ID", "Enter game ID"]
+  ];
 
   return (
     <main style={{
@@ -25,20 +89,14 @@ export default function Home() {
         <span style={{color:"#d4af37"}}>☰ MENU</span>
       </header>
 
-      <section style={{
-        textAlign: "center",
-        padding: "50px 5px"
-      }}>
+      <section style={{textAlign:"center", padding:"50px 5px"}}>
         <p style={{color:"#d4af37",letterSpacing:"4px"}}>
           WELCOME TO
         </p>
-
         <h1 style={{color:"#d4af37"}}>
           BALIA PREMIER LEAGUE
         </h1>
-
         <h2>eFOOTBALL TOURNAMENT</h2>
-
         <p style={{color:"#aaa"}}>
           Play With Passion. Compete With Pride.
           Become A Champion.
@@ -48,6 +106,7 @@ export default function Home() {
           onClick={() => {
             setShowForm(true);
             setSubmitted(false);
+            setError("");
           }}
           style={{
             width:"100%",
@@ -76,25 +135,19 @@ export default function Home() {
 
           {submitted ? (
             <p style={{color:"#d4af37"}}>
-              Form submitted successfully!
-              Database connection is still pending.
+              Registration submitted successfully! Waiting for admin approval.
             </p>
           ) : (
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              setSubmitted(true);
-            }}>
-              {[
-                ["Player Name","Enter your name"],
-                ["District","Enter your district"],
-                ["Phone Number","Enter phone number"],
-                ["Team Name","Enter team name"],
-                ["eFootball User ID","Enter game ID"]
-              ].map(([label, placeholder]) => (
-                <div key={label} style={{marginBottom:"15px"}}>
+            <form onSubmit={handleSubmit}>
+              {fields.map(([name, label, placeholder]) => (
+                <div key={name} style={{marginBottom:"15px"}}>
                   <label>{label}</label>
                   <input
                     required
+                    value={form[name]}
+                    onChange={e =>
+                      setForm({...form, [name]: e.target.value})
+                    }
                     placeholder={placeholder}
                     style={{
                       width:"100%",
@@ -110,15 +163,22 @@ export default function Home() {
                 </div>
               ))}
 
-              <button type="submit" style={{
-                width:"100%",
-                padding:"14px",
-                background:"#d4af37",
-                border:0,
-                borderRadius:"6px",
-                fontWeight:"bold"
-              }}>
-                SUBMIT REGISTRATION
+              {error && (
+                <p style={{color:"red"}}>{error}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                style={{
+                  width:"100%",
+                  padding:"14px",
+                  background:"#d4af37",
+                  border:0,
+                  borderRadius:"6px",
+                  fontWeight:"bold"
+                }}>
+                {loading ? "SUBMITTING..." : "SUBMIT REGISTRATION"}
               </button>
             </form>
           )}
@@ -179,4 +239,4 @@ export default function Home() {
       </footer>
     </main>
   );
-}
+  }
