@@ -53,6 +53,10 @@ function getConfig() {
   };
 }
 
+function validGroup(group) {
+  return ["A", "B", "C", "D", "E", "F", "G", "H"].includes(group);
+}
+
 export async function GET(request) {
   try {
     if (!verifyAdmin(request)) {
@@ -112,8 +116,11 @@ export async function POST(request) {
       player2_name,
       player1_district,
       player2_district,
-      match_time
+      match_time,
+      group_name
     } = body;
+
+    const group = group_name || "A";
 
     if (
       !Number.isInteger(Number(match_day)) ||
@@ -121,10 +128,11 @@ export async function POST(request) {
       !Number.isInteger(Number(match_no)) ||
       Number(match_no) < 1 ||
       !player1_name?.trim() ||
-      !player2_name?.trim()
+      !player2_name?.trim() ||
+      !validGroup(group)
     ) {
       return Response.json(
-        { message: "Required fixture information missing" },
+        { message: "Required fixture information missing or invalid group" },
         { status: 400 }
       );
     }
@@ -137,6 +145,7 @@ export async function POST(request) {
       player1_district: player1_district || null,
       player2_district: player2_district || null,
       match_time: match_time || null,
+      group_name: group,
       status: "scheduled",
       result_published: false
     };
@@ -204,6 +213,7 @@ export async function PATCH(request) {
       "player1_district",
       "player2_district",
       "match_time",
+      "group_name",
       "status",
       "player1_score",
       "player2_score",
@@ -216,6 +226,16 @@ export async function PATCH(request) {
       if (updates[field] !== undefined) {
         cleanUpdates[field] = updates[field];
       }
+    }
+
+    if (
+      cleanUpdates.group_name !== undefined &&
+      !validGroup(cleanUpdates.group_name)
+    ) {
+      return Response.json(
+        { message: "Invalid group. Choose A to H." },
+        { status: 400 }
+      );
     }
 
     if (Object.keys(cleanUpdates).length === 0) {
