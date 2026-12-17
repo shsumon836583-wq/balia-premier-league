@@ -1,4 +1,3 @@
-
 import { createHmac, timingSafeEqual } from "crypto";
 
 export const runtime = "nodejs";
@@ -57,6 +56,10 @@ function validGroup(group) {
   return ["A", "B", "C", "D", "E", "F", "G", "H"].includes(group);
 }
 
+function validSeason(season) {
+  return [1, 2, 3].includes(Number(season));
+}
+
 export async function GET(request) {
   try {
     if (!verifyAdmin(request)) {
@@ -69,7 +72,7 @@ export async function GET(request) {
     const { url, key } = getConfig();
 
     const response = await fetch(
-      `${url}/rest/v1/fixtures?select=*&order=match_day.asc,match_no.asc`,
+      `${url}/rest/v1/fixtures?select=*&order=season.asc,match_day.asc,match_no.asc`,
       {
         headers: {
           apikey: key,
@@ -117,10 +120,12 @@ export async function POST(request) {
       player1_district,
       player2_district,
       match_time,
-      group_name
+      group_name,
+      season
     } = body;
 
     const group = group_name || "A";
+    const selectedSeason = season === undefined ? 1 : Number(season);
 
     if (
       !Number.isInteger(Number(match_day)) ||
@@ -129,10 +134,11 @@ export async function POST(request) {
       Number(match_no) < 1 ||
       !player1_name?.trim() ||
       !player2_name?.trim() ||
-      !validGroup(group)
+      !validGroup(group) ||
+      !validSeason(selectedSeason)
     ) {
       return Response.json(
-        { message: "Required fixture information missing or invalid group" },
+        { message: "Required fixture information missing or invalid" },
         { status: 400 }
       );
     }
@@ -146,6 +152,7 @@ export async function POST(request) {
       player2_district: player2_district || null,
       match_time: match_time || null,
       group_name: group,
+      season: selectedSeason,
       status: "scheduled",
       result_published: false
     };
@@ -214,6 +221,7 @@ export async function PATCH(request) {
       "player2_district",
       "match_time",
       "group_name",
+      "season",
       "status",
       "player1_score",
       "player2_score",
@@ -238,11 +246,25 @@ export async function PATCH(request) {
       );
     }
 
+    if (
+      cleanUpdates.season !== undefined &&
+      !validSeason(cleanUpdates.season)
+    ) {
+      return Response.json(
+        { message: "Invalid season. Choose 1, 2 or 3." },
+        { status: 400 }
+      );
+    }
+
     if (Object.keys(cleanUpdates).length === 0) {
       return Response.json(
         { message: "No updates provided" },
         { status: 400 }
       );
+    }
+
+    if (cleanUpdates.season !== undefined) {
+      cleanUpdates.season = Number(cleanUpdates.season);
     }
 
     const response = await fetch(
