@@ -1,84 +1,55 @@
 
-"use client";
+import { createHmac } from "crypto";
 
-import { useState } from "react";
+export const runtime = "nodejs";
 
-export default function AdminDashboard() {
-  const [active, setActive] = useState("dashboard");
+export async function POST(request) {
+  try {
+    const { username, password } = await request.json();
 
-  const items = [
-    ["player approval", "PLAYER APPROVAL"],
-    ["registered players", "REGISTERED PLAYERS"],
-    ["fixtures management", "FIXTURES MANAGEMENT"],
-    ["match results", "MATCH RESULTS"],
-    ["points table", "POINTS TABLE"],
-    ["tournament settings", "TOURNAMENT SETTINGS"]
-  ];
+    const adminUser = process.env.ADMIN_USERNAME;
+    const adminPass = process.env.ADMIN_PASSWORD;
+    const secret = process.env.ADMIN_SESSION_SECRET;
 
-  return (
-    <main style={{
-      minHeight: "100vh",
-      background: "#080808",
-      color: "white",
-      padding: "20px",
-      fontFamily: "Arial"
-    }}>
-      <h1 style={{ color: "#d4af37", textAlign: "center" }}>
-        👑 BPL ADMIN PANEL
-      </h1>
+    if (!adminUser || !adminPass || !secret || secret.length < 32) {
+      return Response.json(
+        { message: "Server configuration error" },
+        { status: 500 }
+      );
+    }
 
-      <p style={{ textAlign: "center", color: "#aaa" }}>
-        BALIA PREMIER LEAGUE
-      </p>
+    if (username !== adminUser || password !== adminPass) {
+      return Response.json(
+        { message: "Invalid username or password" },
+        { status: 401 }
+      );
+    }
 
-      <h2 style={{ color: "#d4af37" }}>ADMIN DASHBOARD</h2>
+    const payload = Buffer.from(
+      JSON.stringify({
+        username: adminUser,
+        exp: Date.now() + 24 * 60 * 60 * 1000
+      })
+    ).toString("base64url");
 
-      <button onClick={() => setActive("dashboard")}>
-        HOME
-      </button>
+    const signature = createHmac("sha256", secret)
+      .update(payload)
+      .digest("base64url");
 
-      <section style={{
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        gap: "12px",
-        marginTop: "20px"
-      }}>
-        {items.map(([id, name]) => (
-          <button
-            key={id}
-            onClick={() => setActive(id)}
-            style={{
-              padding: "22px 8px",
-              background: active === id ? "#d4af37" : "#151515",
-              color: active === id ? "#000" : "#d4af37",
-              border: "1px solid #d4af37",
-              borderRadius: "10px",
-              fontWeight: "bold"
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </section>
+    const token = `${payload}.${signature}`;
 
-      <section style={{
-        marginTop: "25px",
-        padding: "20px",
-        border: "1px solid #d4af37",
-        borderRadius: "10px"
-      }}>
-        <h2 style={{ color: "#d4af37" }}>
-          {active === "dashboard"
-            ? "WELCOME ADMIN"
-            : items.find(item => item[0] === active)?.[1]}
-        </h2>
-
-        <p style={{ color: "#aaa" }}>
-          {active === "dashboard"
-            ? "Balia Premier League Management"
-            : "এই বিভাগের Database সংযোগ পরের ধাপে চালু করব।"}
-        </p>
-      </section>
-    </main>
-  );
+    return Response.json(
+      { success: true },
+      {
+        headers: {
+          "Set-Cookie": `bpl_admin_session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`
+        }
+      }
+    );
+  } catch {
+    return Response.json(
+      { message: "Server error" },
+      { status: 500 }
+    );
+  }
 }
