@@ -2,11 +2,29 @@
 
 import { useEffect, useState } from "react";
 
+const emptyForm = {
+  match_day: "",
+  match_no: "",
+  player1_name: "",
+  player2_name: "",
+  player1_district: "",
+  player2_district: "",
+  match_time: ""
+};
+
 export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
+
   const [players, setPlayers] = useState([]);
+  const [fixtures, setFixtures] = useState([]);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const [fixtureForm, setFixtureForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const items = [
     ["player-approval", "PLAYER APPROVAL"],
@@ -44,6 +62,29 @@ export default function AdminDashboard() {
     }
   }
 
+  async function loadFixtures() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/admin/fixtures", {
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Fixtures load failed");
+      }
+
+      setFixtures(data.fixtures || []);
+    } catch (err) {
+      setError(err.message || "Fixtures load failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     if ([
       "registered-players",
@@ -52,6 +93,10 @@ export default function AdminDashboard() {
       "rejected-players"
     ].includes(active)) {
       loadPlayers();
+    }
+
+    if (active === "fixtures-management") {
+      loadFixtures();
     }
   }, [active]);
 
@@ -85,6 +130,146 @@ export default function AdminDashboard() {
     "approved-players",
     "rejected-players"
   ].includes(active);
+
+  function changeFixtureField(e) {
+    setFixtureForm({
+      ...fixtureForm,
+      [e.target.name]: e.target.value
+    });
+  }
+
+  function editFixture(fixture) {
+    setEditingId(fixture.id);
+
+    let localTime = "";
+
+    if (fixture.match_time) {
+      const date = new Date(fixture.match_time);
+      localTime = new Date(
+        date.getTime() - date.getTimezoneOffset() * 60000
+      ).toISOString().slice(0, 16);
+    }
+
+    setFixtureForm({
+      match_day: String(fixture.match_day),
+      match_no: String(fixture.match_no),
+      player1_name: fixture.player1_name || "",
+      player2_name: fixture.player2_name || "",
+      player1_district: fixture.player1_district || "",
+      player2_district: fixture.player2_district || "",
+      match_time: localTime
+    });
+
+    setMessage("");
+    setError("");
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function resetFixtureForm() {
+    setFixtureForm(emptyForm);
+    setEditingId(null);
+    setError("");
+    setMessage("");
+  }
+
+  async function saveFixture(e) {
+    e.preventDefault();
+
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const payload = {
+        ...fixtureForm,
+        match_day: Number(fixtureForm.match_day),
+        match_no: Number(fixtureForm.match_no),
+        match_time: fixtureForm.match_time
+          ? new Date(fixtureForm.match_time).toISOString()
+          : null
+      };
+
+      const response = await fetch("/api/admin/fixtures", {
+        method: editingId ? "PATCH" : "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(
+          editingId
+            ? { id: editingId, ...payload }
+            : payload
+        )
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.details?.message ||
+          data.message ||
+          "Could not save fixture"
+        );
+      }
+
+      setMessage(
+        editingId
+          ? "Fixture updated successfully!"
+          : "Fixture added successfully!"
+      );
+
+      setFixtureForm(emptyForm);
+      setEditingId(null);
+
+      await loadFixtures();
+    } catch (err) {
+      setError(err.message || "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteFixture(id) {
+    if (!window.confirm("Are you sure you want to delete this fixture?")) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/fixtures", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ id })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Delete failed");
+      }
+
+      setMessage("Fixture deleted successfully!");
+      await loadFixtures();
+    } catch (err) {
+      setError(err.message || "Delete failed");
+    }
+  }
+
+  const inputStyle = {
+    width: "100%",
+    padding: "12px",
+    marginTop: "6px",
+    marginBottom: "14px",
+    background: "#222",
+    color: "white",
+    border: "1px solid #80651e",
+    borderRadius: "6px",
+    boxSizing: "border-box"
+  };
 
   return (
     <main style={{
@@ -165,9 +350,7 @@ export default function AdminDashboard() {
             {loading ? "LOADING..." : "REFRESH PLAYERS"}
           </button>
 
-          {error && (
-            <p style={{ color: "red" }}>{error}</p>
-          )}
+          {error && <p style={{ color: "red" }}>{error}</p>}
 
           {loading && <p>Loading players...</p>}
 
@@ -200,6 +383,224 @@ export default function AdminDashboard() {
         </section>
       )}
 
+      {active === "fixtures-management" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+
+          <h2 style={{ color: "#d4af37" }}>
+            {editingId ? "EDIT FIXTURE" : "ADD NEW FIXTURE"}
+          </h2>
+
+          <form onSubmit={saveFixture}>
+
+            <label>Match Day</label>
+            <input
+              style={inputStyle}
+              type="number"
+              name="match_day"
+              min="1"
+              required
+              value={fixtureForm.match_day}
+              onChange={changeFixtureField}
+              placeholder="Example: 1"
+            />
+
+            <label>Match Number</label>
+            <input
+              style={inputStyle}
+              type="number"
+              name="match_no"
+              min="1"
+              required
+              value={fixtureForm.match_no}
+              onChange={changeFixtureField}
+              placeholder="Example: 1"
+            />
+
+            <label>Player 1 Name</label>
+            <input
+              style={inputStyle}
+              name="player1_name"
+              required
+              value={fixtureForm.player1_name}
+              onChange={changeFixtureField}
+              placeholder="Player 1 name"
+            />
+
+            <label>Player 1 District</label>
+            <input
+              style={inputStyle}
+              name="player1_district"
+              value={fixtureForm.player1_district}
+              onChange={changeFixtureField}
+              placeholder="Player 1 district"
+            />
+
+            <label>Player 2 Name</label>
+            <input
+              style={inputStyle}
+              name="player2_name"
+              required
+              value={fixtureForm.player2_name}
+              onChange={changeFixtureField}
+              placeholder="Player 2 name"
+            />
+
+            <label>Player 2 District</label>
+            <input
+              style={inputStyle}
+              name="player2_district"
+              value={fixtureForm.player2_district}
+              onChange={changeFixtureField}
+              placeholder="Player 2 district"
+            />
+
+            <label>Match Date & Time</label>
+            <input
+              style={inputStyle}
+              type="datetime-local"
+              name="match_time"
+              value={fixtureForm.match_time}
+              onChange={changeFixtureField}
+            />
+
+            <button
+              type="submit"
+              disabled={saving}
+              style={{
+                width: "100%",
+                padding: "14px",
+                background: "#d4af37",
+                color: "black",
+                border: 0,
+                borderRadius: "7px",
+                fontWeight: "bold"
+              }}
+            >
+              {saving
+                ? "SAVING..."
+                : editingId
+                  ? "UPDATE FIXTURE"
+                  : "ADD FIXTURE"}
+            </button>
+
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetFixtureForm}
+                style={{
+                  width: "100%",
+                  padding: "12px",
+                  marginTop: "10px"
+                }}
+              >
+                CANCEL EDIT
+              </button>
+            )}
+
+          </form>
+
+          {message && (
+            <p style={{ color: "#4ade80" }}>{message}</p>
+          )}
+
+          {error && (
+            <p style={{ color: "#ff5555" }}>{error}</p>
+          )}
+
+          <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
+
+          <h2 style={{ color: "#d4af37" }}>
+            FIXTURE LIST ({fixtures.length})
+          </h2>
+
+          <button
+            onClick={loadFixtures}
+            disabled={loading}
+            style={{
+              padding: "12px",
+              background: "#d4af37",
+              color: "black",
+              border: 0,
+              borderRadius: "6px",
+              fontWeight: "bold"
+            }}
+          >
+            REFRESH FIXTURES
+          </button>
+
+          {loading && <p>Loading fixtures...</p>}
+
+          {!loading && fixtures.length === 0 && (
+            <p>No fixtures added yet.</p>
+          )}
+
+          {fixtures.map(fixture => (
+            <div
+              key={fixture.id}
+              style={{
+                marginTop: "15px",
+                padding: "15px",
+                background: "#171717",
+                border: "1px solid #80651e",
+                borderRadius: "8px"
+              }}
+            >
+              <h3 style={{ color: "#d4af37" }}>
+                Match Day {fixture.match_day} - Match No. {fixture.match_no}
+              </h3>
+
+              <h3>
+                {fixture.player1_name} VS {fixture.player2_name}
+              </h3>
+
+              <p>
+                {fixture.player1_district || "N/A"} VS{" "}
+                {fixture.player2_district || "N/A"}
+              </p>
+
+              <p>
+                Time: {fixture.match_time
+                  ? new Date(fixture.match_time).toLocaleString()
+                  : "Not set"}
+              </p>
+
+              <p>Status: {fixture.status}</p>
+
+              <button
+                onClick={() => editFixture(fixture)}
+                style={{
+                  padding: "10px 15px",
+                  marginRight: "8px",
+                  background: "#d4af37",
+                  border: 0,
+                  borderRadius: "5px"
+                }}
+              >
+                EDIT
+              </button>
+
+              <button
+                onClick={() => deleteFixture(fixture.id)}
+                style={{
+                  padding: "10px 15px",
+                  background: "#b91c1c",
+                  color: "white",
+                  border: 0,
+                  borderRadius: "5px"
+                }}
+              >
+                DELETE
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
       {active === "dashboard" && (
         <section style={{
           marginTop: "25px",
@@ -216,4 +617,4 @@ export default function AdminDashboard() {
 
     </main>
   );
-                   }
+      }
