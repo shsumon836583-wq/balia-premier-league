@@ -12,6 +12,12 @@ const emptyForm = {
   match_time: ""
 };
 
+const emptyResult = {
+  fixture_id: "",
+  player1_score: "",
+  player2_score: ""
+};
+
 export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
 
@@ -23,6 +29,8 @@ export default function AdminDashboard() {
   const [message, setMessage] = useState("");
 
   const [fixtureForm, setFixtureForm] = useState(emptyForm);
+  const [resultForm, setResultForm] = useState(emptyResult);
+
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -95,7 +103,10 @@ export default function AdminDashboard() {
       loadPlayers();
     }
 
-    if (active === "fixtures-management") {
+    if (
+      active === "fixtures-management" ||
+      active === "match-results"
+    ) {
       loadFixtures();
     }
   }, [active]);
@@ -259,6 +270,115 @@ export default function AdminDashboard() {
     }
   }
 
+  async function saveMatchResult(e) {
+    e.preventDefault();
+
+    if (!resultForm.fixture_id) {
+      setError("Please select a match");
+      return;
+    }
+
+    if (
+      resultForm.player1_score === "" ||
+      resultForm.player2_score === "" ||
+      Number(resultForm.player1_score) < 0 ||
+      Number(resultForm.player2_score) < 0
+    ) {
+      setError("Please enter valid scores");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/fixtures", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          id: resultForm.fixture_id,
+          player1_score: Number(resultForm.player1_score),
+          player2_score: Number(resultForm.player2_score),
+          status: "completed",
+          result_published: false
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Result save failed");
+      }
+
+      setMessage("Match result saved successfully!");
+      setResultForm(emptyResult);
+
+      await loadFixtures();
+    } catch (err) {
+      setError(err.message || "Result save failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function publishMatchResult(fixture) {
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/fixtures", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          id: fixture.id,
+          result_published: !fixture.result_published
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Publish failed");
+      }
+
+      setMessage(
+        fixture.result_published
+          ? "Result unpublished!"
+          : "Result published successfully!"
+      );
+
+      await loadFixtures();
+    } catch (err) {
+      setError(err.message || "Publish failed");
+    }
+  }
+
+  function getWinner(fixture) {
+    if (
+      fixture.player1_score === null ||
+      fixture.player2_score === null ||
+      fixture.player1_score === undefined ||
+      fixture.player2_score === undefined
+    ) {
+      return "Result not entered";
+    }
+
+    if (fixture.player1_score > fixture.player2_score) {
+      return fixture.player1_name + " WINNER";
+    }
+
+    if (fixture.player2_score > fixture.player1_score) {
+      return fixture.player2_name + " WINNER";
+    }
+
+    return "MATCH DRAW";
+  }
+
   const inputStyle = {
     width: "100%",
     padding: "12px",
@@ -269,6 +389,14 @@ export default function AdminDashboard() {
     border: "1px solid #80651e",
     borderRadius: "6px",
     boxSizing: "border-box"
+  };
+
+  const cardStyle = {
+    marginTop: "15px",
+    padding: "15px",
+    background: "#171717",
+    border: "1px solid #80651e",
+    borderRadius: "8px"
   };
 
   return (
@@ -359,16 +487,7 @@ export default function AdminDashboard() {
           )}
 
           {displayedPlayers.map(player => (
-            <div
-              key={player.id}
-              style={{
-                marginTop: "15px",
-                padding: "15px",
-                background: "#171717",
-                border: "1px solid #80651e",
-                borderRadius: "8px"
-              }}
-            >
+            <div key={player.id} style={cardStyle}>
               <h3 style={{ color: "#d4af37" }}>
                 {player.player_name}
               </h3>
@@ -540,16 +659,7 @@ export default function AdminDashboard() {
           )}
 
           {fixtures.map(fixture => (
-            <div
-              key={fixture.id}
-              style={{
-                marginTop: "15px",
-                padding: "15px",
-                background: "#171717",
-                border: "1px solid #80651e",
-                borderRadius: "8px"
-              }}
-            >
+            <div key={fixture.id} style={cardStyle}>
               <h3 style={{ color: "#d4af37" }}>
                 Match Day {fixture.match_day} - Match No. {fixture.match_no}
               </h3>
@@ -601,6 +711,186 @@ export default function AdminDashboard() {
         </section>
       )}
 
+      {active === "match-results" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+
+          <h2 style={{ color: "#d4af37" }}>
+            🏆 MATCH RESULT MANAGEMENT
+          </h2>
+
+          <form onSubmit={saveMatchResult}>
+
+            <label>Select Match</label>
+
+            <select
+              style={inputStyle}
+              required
+              value={resultForm.fixture_id}
+              onChange={e => {
+                const fixture = fixtures.find(
+                  item => item.id === e.target.value
+                );
+
+                setResultForm({
+                  fixture_id: e.target.value,
+                  player1_score:
+                    fixture?.player1_score ?? "",
+                  player2_score:
+                    fixture?.player2_score ?? ""
+                });
+
+                setError("");
+                setMessage("");
+              }}
+            >
+              <option value="">-- Select Match --</option>
+
+              {fixtures.map(fixture => (
+                <option key={fixture.id} value={fixture.id}>
+                  MD {fixture.match_day} - Match {fixture.match_no}:{" "}
+                  {fixture.player1_name} VS {fixture.player2_name}
+                </option>
+              ))}
+            </select>
+
+            {resultForm.fixture_id && (
+              <>
+                <label>Player 1 Score</label>
+                <input
+                  style={inputStyle}
+                  type="number"
+                  min="0"
+                  required
+                  value={resultForm.player1_score}
+                  onChange={e => setResultForm({
+                    ...resultForm,
+                    player1_score: e.target.value
+                  })}
+                  placeholder="Player 1 goals"
+                />
+
+                <label>Player 2 Score</label>
+                <input
+                  style={inputStyle}
+                  type="number"
+                  min="0"
+                  required
+                  value={resultForm.player2_score}
+                  onChange={e => setResultForm({
+                    ...resultForm,
+                    player2_score: e.target.value
+                  })}
+                  placeholder="Player 2 goals"
+                />
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{
+                    width: "100%",
+                    padding: "14px",
+                    background: "#d4af37",
+                    color: "black",
+                    border: 0,
+                    borderRadius: "7px",
+                    fontWeight: "bold"
+                  }}
+                >
+                  {saving ? "SAVING..." : "SAVE MATCH RESULT"}
+                </button>
+              </>
+            )}
+
+          </form>
+
+          {message && (
+            <p style={{ color: "#4ade80" }}>{message}</p>
+          )}
+
+          {error && (
+            <p style={{ color: "#ff5555" }}>{error}</p>
+          )}
+
+          <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
+
+          <h2 style={{ color: "#d4af37" }}>
+            ALL MATCH RESULTS
+          </h2>
+
+          <button
+            onClick={loadFixtures}
+            disabled={loading}
+            style={{
+              padding: "12px",
+              background: "#d4af37",
+              color: "black",
+              border: 0,
+              borderRadius: "6px",
+              fontWeight: "bold"
+            }}
+          >
+            REFRESH RESULTS
+          </button>
+
+          {loading && <p>Loading results...</p>}
+
+          {fixtures.filter(f => f.status === "completed").length === 0 && !loading && (
+            <p>No results entered yet.</p>
+          )}
+
+          {fixtures
+            .filter(fixture => fixture.status === "completed")
+            .map(fixture => (
+              <div key={fixture.id} style={cardStyle}>
+
+                <h3 style={{ color: "#d4af37" }}>
+                  MATCH DAY {fixture.match_day} - MATCH {fixture.match_no}
+                </h3>
+
+                <h3>
+                  {fixture.player1_name} {fixture.player1_score} -{" "}
+                  {fixture.player2_score} {fixture.player2_name}
+                </h3>
+
+                <p style={{ color: "#4ade80", fontWeight: "bold" }}>
+                  {getWinner(fixture)}
+                </p>
+
+                <p>
+                  Result Status:{" "}
+                  {fixture.result_published ? "PUBLISHED" : "NOT PUBLISHED"}
+                </p>
+
+                <button
+                  onClick={() => publishMatchResult(fixture)}
+                  style={{
+                    width: "100%",
+                    padding: "12px",
+                    marginTop: "8px",
+                    background: fixture.result_published
+                      ? "#b91c1c"
+                      : "#15803d",
+                    color: "white",
+                    border: 0,
+                    borderRadius: "6px",
+                    fontWeight: "bold"
+                  }}
+                >
+                  {fixture.result_published
+                    ? "UNPUBLISH RESULT"
+                    : "PUBLISH RESULT"}
+                </button>
+
+              </div>
+            ))}
+        </section>
+      )}
+
       {active === "dashboard" && (
         <section style={{
           marginTop: "25px",
@@ -617,4 +907,4 @@ export default function AdminDashboard() {
 
     </main>
   );
-      }
+}
