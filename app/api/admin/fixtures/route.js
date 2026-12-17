@@ -1,0 +1,246 @@
+import { createHmac, timingSafeEqual } from "crypto";
+
+export const runtime = "nodejs";
+
+function verifyAdmin(request) {
+  const cookie = request.headers.get("cookie") || "";
+  const token = cookie
+    .split(";")
+    .map(item => item.trim())
+    .find(item => item.startsWith("bpl_admin_session="))
+    ?.split("=")[1];
+
+  if (!token) return false;
+
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+
+  const [payload, signature] = parts;
+  const secret = process.env.ADMIN_SESSION_SECRET;
+
+  if (!secret) return false;
+
+  const expected = createHmac("sha256", secret)
+    .update(payload)
+    .digest("base64url");
+
+  const a = Buffer.from(signature);
+  const b = Buffer.from(expected);
+
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return false;
+  }
+
+  try {
+    const data = JSON.parse(
+      Buffer.from(payload, "base64url").toString()
+    );
+
+    return data.username === process.env.ADMIN_USERNAME &&
+      data.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function getConfig() {
+  return {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    key: process.env.SUPABASE_SERVICE_ROLE_KEY
+  };
+}
+
+export async function GET(request) {
+  try {
+    if (!verifyAdmin(request)) {
+      return Response.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    const { url, key } = getConfig();
+
+    const response = await fetch(
+      `${url}/rest/v1/fixtures?select=*&order=match_day.asc,match_no.asc`,
+      {
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`
+        },
+        cache: "no-store"
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return Response.json({ message: "Could not load fixtures", details: data }, { status: response.status });
+    }
+
+    return Response.json({ fixtures: data });
+  } catch {
+    return Response.json({ message: "Server error" }, { status: 500 });
+  }
+}
+
+export async function POST(request) {
+  try {
+    if (!verifyAdmin(request)) {
+      return Response.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    const { url, key } = getConfig();
+    const body = await request.json();
+
+    const {
+      match_day,
+      match_no,
+      player1_name,
+      player2_name,
+      player1_district,
+      player2_district,
+      match_time
+    } = body;
+
+    if (
+      !Number.isInteger(Number(match_day)) ||
+      Number(match_day) < 1 ||
+      !Number.isInteger(Number(match_no)) ||
+      Number(match_no) < 1 ||
+      !player1_name?.trim() ||
+      !player2_name?.trim()
+    ) {
+      return Response.json({ message: "Required fixture information missing" }, { status: 400 });
+    }
+
+    const fixture = {
+      match_day: Number(match_day),
+      match_no: Number(match_no),
+      player1_name: player1_name.trim(),
+      player2_name: player2_name.trim(),
+      player1_district: player1_district || null,
+      player2_district: player2_district || null,
+      match_time: match_time || null,
+      status: "scheduled"
+    };
+
+    const response = await fetch(`${url}/rest/v1/fixtures`, {
+      method: "POST",
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      },
+      body: JSON.stringify(fixture)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return Response.json({ message: "Could not create fixture", details: data }, { status: response.status });
+    }
+
+    return Response.json({ message: "Fixture created", fixture: data[0] });
+  } catch {
+    return Response.json({ message: "Server error" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  try {
+    if (!verifyAdmin(request)) {
+      return Response.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    const { url, key } = getConfig();
+    const body = await request.json();
+    const { id, ...updates } = body;
+
+    if (!id) {
+      return Response.json({ message: "Fixture ID required" }, { status: 400 });
+    }
+
+    const allowed = [
+      "match_day",
+      "match_no",
+      "player1_name",
+      "player2_name",
+      "player1_district",
+      "player2_district",
+      "match_time",
+      "status",
+      "player1_score",
+      "player2_score"
+    ];
+
+    const cleanUpdates = {};
+
+    for (const field of allowed) {
+      if (updates[field] !== undefined) {
+        cleanUpdates[field] = updates[field];
+      }
+    }
+
+    if (Object.keys(cleanUpdates).length === 0) {
+      return Response.json({ message: "No updates provided" }, { status: 400 });
+    }
+
+    const response = await fetch(
+      `${url}/rest/v1/fixtures?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation"
+        },
+        body: JSON.stringify(cleanUpdates)
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return Response.json({ message: "Could not update fixture", details: data }, { status: response.status });
+    }
+
+    return Response.json({ message: "Fixture updated", fixture: data[0] || null });
+  } catch {
+    return Response.json({ message: "Server error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    if (!verifyAdmin(request)) {
+      return Response.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    const { url, key } = getConfig();
+    const body = await request.json();
+
+    if (!body.id) {
+      return Response.json({ message: "Fixture ID required" }, { status: 400 });
+    }
+
+    const response = await fetch(
+      `${url}/rest/v1/fixtures?id=eq.${encodeURIComponent(body.id)}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`
+        }
+      }
+    );
+
+    if (!response.ok) {
+      const data = await response.json();
+      return Response.json({ message: "Could not delete fixture", details: data }, { status: response.status });
+    }
+
+    return Response.json({ message: "Fixture deleted" });
+  } catch {
+    return Response.json({ message: "Server error" }, { status: 500 });
+  }
+      }
