@@ -1,0 +1,92 @@
+import { createHmac, timingSafeEqual } from "crypto";
+
+export const runtime = "nodejs";
+
+function verifyAdmin(request) {
+  const cookie = request.headers.get("cookie") || "";
+  const token = cookie
+    .split(";")
+    .map(item => item.trim())
+    .find(item => item.startsWith("bpl_admin_session="))
+    ?.split("=")[1];
+
+  if (!token) return false;
+
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+
+  const [payload, signature] = parts;
+  const secret = process.env.ADMIN_SESSION_SECRET;
+
+  if (!secret) return false;
+
+  const expected = createHmac("sha256", secret)
+    .update(payload)
+    .digest("base64url");
+
+  const a = Buffer.from(signature);
+  const b = Buffer.from(expected);
+
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return false;
+  }
+
+  try {
+    const data = JSON.parse(
+      Buffer.from(payload, "base64url").toString()
+    );
+
+    return data.username === process.env.ADMIN_USERNAME &&
+      data.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+export async function GET(request) {
+  try {
+    if (!verifyAdmin(request)) {
+      return Response.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!url || !key) {
+      return Response.json(
+        { message: "Supabase configuration missing" },
+        { status: 500 }
+      );
+    }
+
+    const response = await fetch(
+      `${url}/rest/v1/players?select=*&order=created_at.desc`,
+      {
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`
+        },
+        cache: "no-store"
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return Response.json(
+        { message: "Could not load players", details: data },
+        { status: response.status }
+      );
+    }
+
+    return Response.json({ players: data });
+  } catch {
+    return Response.json(
+      { message: "Server error" },
+      { status: 500 }
+    );
+  }
+  }
