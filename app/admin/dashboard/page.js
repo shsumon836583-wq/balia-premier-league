@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,13 +6,13 @@ export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   const items = [
     ["player-approval", "PLAYER APPROVAL"],
     ["registered-players", "REGISTERED PLAYERS"],
+    ["approved-players", "APPROVED PLAYERS"],
+    ["rejected-players", "REJECTED PLAYERS"],
     ["fixtures-management", "FIXTURES MANAGEMENT"],
     ["match-results", "MATCH RESULTS"],
     ["points-table", "POINTS TABLE"],
@@ -45,54 +44,13 @@ export default function AdminDashboard() {
     }
   }
 
-  async function updatePlayer(id, status) {
-    const confirmed = window.confirm(
-      status === "approved"
-        ? "Approve this player?"
-        : "Reject this player?"
-    );
-
-    if (!confirmed) return;
-
-    setUpdatingId(id);
-    setError("");
-    setMessage("");
-
-    try {
-      const response = await fetch("/api/admin/players/update", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ id, status })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Update failed");
-      }
-
-      setMessage(
-        status === "approved"
-          ? "Player approved successfully!"
-          : "Player rejected successfully!"
-      );
-
-      await loadPlayers();
-
-    } catch (err) {
-      setError(err.message || "Update failed");
-    } finally {
-      setUpdatingId(null);
-    }
-  }
-
   useEffect(() => {
-    if (
-      active === "registered-players" ||
-      active === "player-approval"
-    ) {
+    if ([
+      "registered-players",
+      "player-approval",
+      "approved-players",
+      "rejected-players"
+    ].includes(active)) {
       loadPlayers();
     }
   }, [active]);
@@ -107,10 +65,26 @@ export default function AdminDashboard() {
     player => player.status === "approved"
   );
 
-  const displayedPlayers =
-    active === "player-approval"
-      ? pendingPlayers
-      : players;
+  const rejectedPlayers = players.filter(
+    player => player.status === "rejected"
+  );
+
+  let displayedPlayers = players;
+
+  if (active === "player-approval") {
+    displayedPlayers = pendingPlayers;
+  } else if (active === "approved-players") {
+    displayedPlayers = approvedPlayers;
+  } else if (active === "rejected-players") {
+    displayedPlayers = rejectedPlayers;
+  }
+
+  const isPlayerSection = [
+    "registered-players",
+    "player-approval",
+    "approved-players",
+    "rejected-players"
+  ].includes(active);
 
   return (
     <main style={{
@@ -160,9 +134,7 @@ export default function AdminDashboard() {
         ))}
       </section>
 
-      {(active === "registered-players" ||
-        active === "player-approval") && (
-
+      {isPlayerSection && (
         <section style={{
           marginTop: "25px",
           padding: "15px",
@@ -171,14 +143,13 @@ export default function AdminDashboard() {
         }}>
 
           <h2 style={{ color: "#d4af37" }}>
-            {active === "player-approval"
-              ? "PENDING PLAYERS"
-              : "ALL REGISTERED PLAYERS"}
+            {current?.[1]}
           </h2>
 
           <p>Total Registered: {players.length}</p>
           <p>Pending: {pendingPlayers.length}</p>
           <p>Approved: {approvedPlayers.length}</p>
+          <p>Rejected: {rejectedPlayers.length}</p>
 
           <button
             onClick={loadPlayers}
@@ -193,10 +164,6 @@ export default function AdminDashboard() {
           >
             {loading ? "LOADING..." : "REFRESH PLAYERS"}
           </button>
-
-          {message && (
-            <p style={{ color: "#00df80" }}>{message}</p>
-          )}
 
           {error && (
             <p style={{ color: "red" }}>{error}</p>
@@ -219,7 +186,6 @@ export default function AdminDashboard() {
                 borderRadius: "8px"
               }}
             >
-
               <h3 style={{ color: "#d4af37" }}>
                 {player.player_name}
               </h3>
@@ -228,62 +194,9 @@ export default function AdminDashboard() {
               <p>Phone: {player.phone_number}</p>
               <p>Team: {player.team_name}</p>
               <p>eFootball ID: {player.efootball_user_id}</p>
-
-              <p>
-                Status: <strong>{player.status}</strong>
-              </p>
-
-              {player.status === "pending" && (
-                <div style={{
-                  display: "flex",
-                  gap: "10px",
-                  marginTop: "15px"
-                }}>
-
-                  <button
-                    disabled={updatingId !== null}
-                    onClick={() =>
-                      updatePlayer(player.id, "approved")
-                    }
-                    style={{
-                      flex: 1,
-                      padding: "12px 5px",
-                      background: "#087c45",
-                      color: "white",
-                      border: 0,
-                      borderRadius: "6px",
-                      fontWeight: "bold"
-                    }}
-                  >
-                    {updatingId === player.id
-                      ? "WAIT..."
-                      : "APPROVE"}
-                  </button>
-
-                  <button
-                    disabled={updatingId !== null}
-                    onClick={() =>
-                      updatePlayer(player.id, "rejected")
-                    }
-                    style={{
-                      flex: 1,
-                      padding: "12px 5px",
-                      background: "#a32222",
-                      color: "white",
-                      border: 0,
-                      borderRadius: "6px",
-                      fontWeight: "bold"
-                    }}
-                  >
-                    REJECT
-                  </button>
-
-                </div>
-              )}
-
+              <p>Status: {player.status || "pending"}</p>
             </div>
           ))}
-
         </section>
       )}
 
@@ -303,4 +216,4 @@ export default function AdminDashboard() {
 
     </main>
   );
-}
+                   }
