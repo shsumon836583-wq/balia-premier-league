@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 const emptyForm = {
+  season: "1",
   group_name: "A",
   match_day: "",
   match_no: "",
@@ -20,17 +21,23 @@ const emptyResult = {
 };
 
 const groups = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const seasons = [1, 2, 3];
 
 export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
   const [players, setPlayers] = useState([]);
   const [fixtures, setFixtures] = useState([]);
+
+  const [selectedSeason, setSelectedSeason] = useState("1");
   const [selectedGroup, setSelectedGroup] = useState("A");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
   const [fixtureForm, setFixtureForm] = useState(emptyForm);
   const [resultForm, setResultForm] = useState(emptyResult);
+
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -47,6 +54,13 @@ export default function AdminDashboard() {
     ["payments", "PAYMENTS"]
   ];
 
+  const current = items.find(item => item[0] === active);
+
+  // Selected season-এর ম্যাচগুলো
+  const seasonFixtures = fixtures.filter(
+    fixture => Number(fixture.season || 1) === Number(selectedSeason)
+  );
+
   async function loadPlayers() {
     setLoading(true);
     setError("");
@@ -55,6 +69,7 @@ export default function AdminDashboard() {
       const response = await fetch("/api/admin/players", {
         cache: "no-store"
       });
+
       const data = await response.json();
 
       if (!response.ok) {
@@ -106,6 +121,7 @@ export default function AdminDashboard() {
       const response = await fetch("/api/admin/fixtures", {
         cache: "no-store"
       });
+
       const data = await response.json();
 
       if (!response.ok) {
@@ -138,8 +154,6 @@ export default function AdminDashboard() {
       loadFixtures();
     }
   }, [active]);
-
-  const current = items.find(item => item[0] === active);
 
   const pendingPlayers = players.filter(
     player => player.status === "pending"
@@ -184,12 +198,14 @@ export default function AdminDashboard() {
 
     if (fixture.match_time) {
       const date = new Date(fixture.match_time);
+
       localTime = new Date(
         date.getTime() - date.getTimezoneOffset() * 60000
       ).toISOString().slice(0, 16);
     }
 
     setFixtureForm({
+      season: String(fixture.season || 1),
       group_name: fixture.group_name || "A",
       match_day: String(fixture.match_day),
       match_no: String(fixture.match_no),
@@ -200,8 +216,10 @@ export default function AdminDashboard() {
       match_time: localTime
     });
 
+    setSelectedSeason(String(fixture.season || 1));
     setMessage("");
     setError("");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -214,6 +232,7 @@ export default function AdminDashboard() {
 
   async function saveFixture(e) {
     e.preventDefault();
+
     setSaving(true);
     setError("");
     setMessage("");
@@ -221,6 +240,7 @@ export default function AdminDashboard() {
     try {
       const payload = {
         ...fixtureForm,
+        season: Number(fixtureForm.season),
         match_day: Number(fixtureForm.match_day),
         match_no: Number(fixtureForm.match_no),
         match_time: fixtureForm.match_time
@@ -256,6 +276,7 @@ export default function AdminDashboard() {
 
       setFixtureForm(emptyForm);
       setEditingId(null);
+
       await loadFixtures();
     } catch (err) {
       setError(err.message || "Save failed");
@@ -286,6 +307,7 @@ export default function AdminDashboard() {
       }
 
       setMessage("Fixture deleted successfully!");
+
       await loadFixtures();
     } catch (err) {
       setError(err.message || "Delete failed");
@@ -337,6 +359,7 @@ export default function AdminDashboard() {
 
       setMessage("Match result saved successfully!");
       setResultForm(emptyResult);
+
       await loadFixtures();
     } catch (err) {
       setError(err.message || "Result save failed");
@@ -396,9 +419,9 @@ export default function AdminDashboard() {
     return "MATCH DRAW";
   }
 
-  // Points Table: only published results are counted.
+  // Season এবং Group অনুযায়ী Points Table
   function getGroupStandings(group) {
-    const groupFixtures = fixtures.filter(
+    const groupFixtures = seasonFixtures.filter(
       fixture =>
         (fixture.group_name || "A") === group &&
         fixture.status === "completed" &&
@@ -430,15 +453,16 @@ export default function AdminDashboard() {
     groupFixtures.forEach(fixture => {
       const p1 = fixture.player1_name;
       const p2 = fixture.player2_name;
+
       const s1 = Number(fixture.player1_score);
       const s2 = Number(fixture.player2_score);
-
-      addPlayer(p1);
-      addPlayer(p2);
 
       if (!p1 || !p2 || !Number.isFinite(s1) || !Number.isFinite(s2)) {
         return;
       }
+
+      addPlayer(p1);
+      addPlayer(p2);
 
       table[p1].P += 1;
       table[p2].P += 1;
@@ -508,6 +532,33 @@ export default function AdminDashboard() {
     borderRadius: "6px",
     fontWeight: "bold"
   };
+
+  function SeasonSelector() {
+    return (
+      <>
+        <label style={{ color: "#d4af37", fontWeight: "bold" }}>
+          SELECT SEASON
+        </label>
+
+        <select
+          style={inputStyle}
+          value={selectedSeason}
+          onChange={e => {
+            setSelectedSeason(e.target.value);
+            setResultForm(emptyResult);
+            setMessage("");
+            setError("");
+          }}
+        >
+          {seasons.map(season => (
+            <option key={season} value={String(season)}>
+              Season {season}
+            </option>
+          ))}
+        </select>
+      </>
+    );
+  }
 
   return (
     <main style={{
@@ -651,6 +702,21 @@ export default function AdminDashboard() {
           </h2>
 
           <form onSubmit={saveFixture}>
+            <label>Select Season</label>
+            <select
+              style={inputStyle}
+              name="season"
+              value={fixtureForm.season}
+              onChange={changeFixtureField}
+              required
+            >
+              {seasons.map(season => (
+                <option key={season} value={String(season)}>
+                  Season {season}
+                </option>
+              ))}
+            </select>
+
             <label>Select Group</label>
             <select
               style={inputStyle}
@@ -726,31 +792,41 @@ export default function AdminDashboard() {
           <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
 
           <h2 style={{ color: "#d4af37" }}>
-            FIXTURE LIST ({fixtures.length})
+            FIXTURE LIST - SEASON {selectedSeason} ({seasonFixtures.length})
           </h2>
+
+          <SeasonSelector />
 
           <button onClick={loadFixtures} disabled={loading} style={goldButton}>
             REFRESH FIXTURES
           </button>
 
           {loading && <p>Loading fixtures...</p>}
-          {!loading && fixtures.length === 0 && <p>No fixtures added yet.</p>}
 
-          {fixtures.map(fixture => (
+          {!loading && seasonFixtures.length === 0 && (
+            <p>No fixtures added in Season {selectedSeason}.</p>
+          )}
+
+          {seasonFixtures.map(fixture => (
             <div key={fixture.id} style={cardStyle}>
               <h3 style={{ color: "#d4af37" }}>
-                GROUP {fixture.group_name || "A"} | MATCH DAY {fixture.match_day} - MATCH NO. {fixture.match_no}
+                SEASON {fixture.season || 1} | GROUP {fixture.group_name || "A"} |
+                MATCH DAY {fixture.match_day} - MATCH NO. {fixture.match_no}
               </h3>
+
               <h3>{fixture.player1_name} VS {fixture.player2_name}</h3>
+
               <p>
                 {fixture.player1_district || "N/A"} VS{" "}
                 {fixture.player2_district || "N/A"}
               </p>
+
               <p>
                 Time: {fixture.match_time
                   ? new Date(fixture.match_time).toLocaleString()
                   : "Not set"}
               </p>
+
               <p>Status: {fixture.status}</p>
 
               <button onClick={() => editFixture(fixture)} style={{
@@ -786,24 +862,32 @@ export default function AdminDashboard() {
         }}>
           <h2 style={{ color: "#d4af37" }}>🏆 MATCH RESULT MANAGEMENT</h2>
 
+          <SeasonSelector />
+
           <form onSubmit={saveMatchResult}>
-            <label>Select Match</label>
+            <label>Select Match - Season {selectedSeason}</label>
+
             <select style={inputStyle} required value={resultForm.fixture_id}
               onChange={e => {
-                const fixture = fixtures.find(item => item.id === e.target.value);
+                const fixture = seasonFixtures.find(
+                  item => item.id === e.target.value
+                );
+
                 setResultForm({
                   fixture_id: e.target.value,
                   player1_score: fixture?.player1_score ?? "",
                   player2_score: fixture?.player2_score ?? ""
                 });
+
                 setError("");
                 setMessage("");
               }}>
               <option value="">-- Select Match --</option>
-              {fixtures.map(fixture => (
+
+              {seasonFixtures.map(fixture => (
                 <option key={fixture.id} value={fixture.id}>
-                  Group {fixture.group_name || "A"} | MD {fixture.match_day} - Match {fixture.match_no}:{" "}
-                  {fixture.player1_name} VS {fixture.player2_name}
+                  Group {fixture.group_name || "A"} | MD {fixture.match_day} -
+                  Match {fixture.match_no}: {fixture.player1_name} VS {fixture.player2_name}
                 </option>
               ))}
             </select>
@@ -814,14 +898,16 @@ export default function AdminDashboard() {
                 <input style={inputStyle} type="number" min="0" step="1"
                   required value={resultForm.player1_score}
                   onChange={e => setResultForm({
-                    ...resultForm, player1_score: e.target.value
+                    ...resultForm,
+                    player1_score: e.target.value
                   })} placeholder="Player 1 goals" />
 
                 <label>Player 2 Score</label>
                 <input style={inputStyle} type="number" min="0" step="1"
                   required value={resultForm.player2_score}
                   onChange={e => setResultForm({
-                    ...resultForm, player2_score: e.target.value
+                    ...resultForm,
+                    player2_score: e.target.value
                   })} placeholder="Player 2 goals" />
 
                 <button type="submit" disabled={saving} style={{
@@ -844,31 +930,38 @@ export default function AdminDashboard() {
 
           <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
 
-          <h2 style={{ color: "#d4af37" }}>ALL MATCH RESULTS</h2>
+          <h2 style={{ color: "#d4af37" }}>
+            ALL MATCH RESULTS - SEASON {selectedSeason}
+          </h2>
 
           <button onClick={loadFixtures} disabled={loading} style={goldButton}>
             REFRESH RESULTS
           </button>
 
-          {fixtures.filter(f => f.status === "completed").length === 0 && !loading && (
-            <p>No results entered yet.</p>
+          {seasonFixtures.filter(f => f.status === "completed").length === 0 && !loading && (
+            <p>No results entered in Season {selectedSeason}.</p>
           )}
 
-          {fixtures.filter(f => f.status === "completed").map(fixture => (
+          {seasonFixtures.filter(f => f.status === "completed").map(fixture => (
             <div key={fixture.id} style={cardStyle}>
               <h3 style={{ color: "#d4af37" }}>
-                GROUP {fixture.group_name || "A"} | MATCH DAY {fixture.match_day} - MATCH {fixture.match_no}
+                SEASON {fixture.season || 1} | GROUP {fixture.group_name || "A"} |
+                MATCH DAY {fixture.match_day} - MATCH {fixture.match_no}
               </h3>
+
               <h3>
                 {fixture.player1_name} {fixture.player1_score} -{" "}
                 {fixture.player2_score} {fixture.player2_name}
               </h3>
+
               <p style={{ color: "#4ade80", fontWeight: "bold" }}>
                 {getWinner(fixture)}
               </p>
+
               <p>
                 Result Status: {fixture.result_published ? "PUBLISHED" : "NOT PUBLISHED"}
               </p>
+
               <button onClick={() => publishMatchResult(fixture)} style={{
                 width: "100%",
                 padding: "12px",
@@ -900,6 +993,12 @@ export default function AdminDashboard() {
           <p style={{ textAlign: "center", color: "#aaa" }}>
             Published match results only
           </p>
+
+          <SeasonSelector />
+
+          <h3 style={{ color: "#d4af37", textAlign: "center" }}>
+            SEASON {selectedSeason}
+          </h3>
 
           <div style={{
             display: "grid",
@@ -937,12 +1036,12 @@ export default function AdminDashboard() {
             textAlign: "center",
             marginTop: "20px"
           }}>
-            GROUP {selectedGroup} STANDINGS
+            SEASON {selectedSeason} - GROUP {selectedGroup} STANDINGS
           </h3>
 
           {standings.length === 0 ? (
             <p style={{ textAlign: "center", color: "#aaa" }}>
-              এই গ্রুপে এখনো কোনো Published Result নেই।
+              এই Season-এর এই গ্রুপে এখনো কোনো Published Result নেই।
             </p>
           ) : (
             <div style={{ overflowX: "auto", marginTop: "15px" }}>
@@ -972,6 +1071,7 @@ export default function AdminDashboard() {
                       background: index % 2 === 0 ? "#171717" : "#242424"
                     }}>
                       <td style={{ padding: "11px 7px" }}>{index + 1}</td>
+
                       <td style={{
                         padding: "11px 7px",
                         textAlign: "left",
@@ -980,6 +1080,7 @@ export default function AdminDashboard() {
                       }}>
                         {player.name}
                       </td>
+
                       {["P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(key => (
                         <td key={key} style={{ padding: "11px 7px" }}>
                           {player[key]}
@@ -1013,4 +1114,4 @@ export default function AdminDashboard() {
 
     </main>
   );
-    }
+                        }
