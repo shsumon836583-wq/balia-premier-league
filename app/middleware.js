@@ -1,6 +1,13 @@
-export async function middleware(request) {
-  const cookie = request.cookies.get("bpl_admin_session")?.value;
 
+export async function middleware(request) {
+  const path = request.nextUrl.pathname;
+
+  // Login API must remain public
+  if (path === "/api/admin/login") {
+    return;
+  }
+
+  const cookie = request.cookies.get("bpl_admin_session")?.value;
   let valid = false;
 
   try {
@@ -17,19 +24,16 @@ export async function middleware(request) {
           ["verify"]
         );
 
-        const base64 = signature
-          .replace(/-/g, "+")
-          .replace(/_/g, "/");
-
-        const binary = Uint8Array.from(
-          atob(base64 + "=".repeat((4 - base64.length % 4) % 4)),
+        const bytes = Uint8Array.from(
+          atob(signature.replace(/-/g, "+").replace(/_/g, "/")
+            + "=".repeat((4 - signature.length % 4) % 4)),
           c => c.charCodeAt(0)
         );
 
         const verified = await crypto.subtle.verify(
           "HMAC",
           key,
-          binary,
+          bytes,
           new TextEncoder().encode(payload)
         );
 
@@ -49,7 +53,7 @@ export async function middleware(request) {
   }
 
   if (!valid) {
-    if (request.nextUrl.pathname.startsWith("/api/")) {
+    if (path.startsWith("/api/")) {
       return Response.json(
         { message: "Unauthorized" },
         { status: 401 }
