@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 const emptyForm = {
+  group_name: "A",
   match_day: "",
   match_no: "",
   player1_name: "",
@@ -18,10 +19,13 @@ const emptyResult = {
   player2_score: ""
 };
 
+const groups = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
 export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
   const [players, setPlayers] = useState([]);
   const [fixtures, setFixtures] = useState([]);
+  const [selectedGroup, setSelectedGroup] = useState("A");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -72,9 +76,7 @@ export default function AdminDashboard() {
     try {
       const response = await fetch("/api/admin/players/update", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, status })
       });
 
@@ -128,10 +130,11 @@ export default function AdminDashboard() {
       loadPlayers();
     }
 
-    if (
-      active === "fixtures-management" ||
-      active === "match-results"
-    ) {
+    if ([
+      "fixtures-management",
+      "match-results",
+      "points-table"
+    ].includes(active)) {
       loadFixtures();
     }
   }, [active]);
@@ -187,6 +190,7 @@ export default function AdminDashboard() {
     }
 
     setFixtureForm({
+      group_name: fixture.group_name || "A",
       match_day: String(fixture.match_day),
       match_no: String(fixture.match_no),
       player1_name: fixture.player1_name || "",
@@ -226,9 +230,7 @@ export default function AdminDashboard() {
 
       const response = await fetch("/api/admin/fixtures", {
         method: editingId ? "PATCH" : "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           editingId
             ? { id: editingId, ...payload }
@@ -273,9 +275,7 @@ export default function AdminDashboard() {
     try {
       const response = await fetch("/api/admin/fixtures", {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id })
       });
 
@@ -319,9 +319,7 @@ export default function AdminDashboard() {
     try {
       const response = await fetch("/api/admin/fixtures", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: resultForm.fixture_id,
           player1_score: Number(resultForm.player1_score),
@@ -354,9 +352,7 @@ export default function AdminDashboard() {
     try {
       const response = await fetch("/api/admin/fixtures", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: fixture.id,
           result_published: !fixture.result_published
@@ -400,6 +396,90 @@ export default function AdminDashboard() {
     return "MATCH DRAW";
   }
 
+  // Points Table: only published results are counted.
+  function getGroupStandings(group) {
+    const groupFixtures = fixtures.filter(
+      fixture =>
+        (fixture.group_name || "A") === group &&
+        fixture.status === "completed" &&
+        fixture.result_published === true &&
+        fixture.player1_score != null &&
+        fixture.player2_score != null
+    );
+
+    const table = {};
+
+    function addPlayer(name) {
+      if (!name) return;
+
+      if (!table[name]) {
+        table[name] = {
+          name,
+          P: 0,
+          W: 0,
+          D: 0,
+          L: 0,
+          GF: 0,
+          GA: 0,
+          GD: 0,
+          PTS: 0
+        };
+      }
+    }
+
+    groupFixtures.forEach(fixture => {
+      const p1 = fixture.player1_name;
+      const p2 = fixture.player2_name;
+      const s1 = Number(fixture.player1_score);
+      const s2 = Number(fixture.player2_score);
+
+      addPlayer(p1);
+      addPlayer(p2);
+
+      if (!p1 || !p2 || !Number.isFinite(s1) || !Number.isFinite(s2)) {
+        return;
+      }
+
+      table[p1].P += 1;
+      table[p2].P += 1;
+
+      table[p1].GF += s1;
+      table[p1].GA += s2;
+
+      table[p2].GF += s2;
+      table[p2].GA += s1;
+
+      if (s1 > s2) {
+        table[p1].W += 1;
+        table[p2].L += 1;
+        table[p1].PTS += 3;
+      } else if (s2 > s1) {
+        table[p2].W += 1;
+        table[p1].L += 1;
+        table[p2].PTS += 3;
+      } else {
+        table[p1].D += 1;
+        table[p2].D += 1;
+        table[p1].PTS += 1;
+        table[p2].PTS += 1;
+      }
+    });
+
+    return Object.values(table)
+      .map(player => ({
+        ...player,
+        GD: player.GF - player.GA
+      }))
+      .sort((a, b) =>
+        b.PTS - a.PTS ||
+        b.GD - a.GD ||
+        b.GF - a.GF ||
+        a.name.localeCompare(b.name)
+      );
+  }
+
+  const standings = getGroupStandings(selectedGroup);
+
   const inputStyle = {
     width: "100%",
     padding: "12px",
@@ -418,6 +498,15 @@ export default function AdminDashboard() {
     background: "#171717",
     border: "1px solid #80651e",
     borderRadius: "8px"
+  };
+
+  const goldButton = {
+    padding: "12px",
+    background: "#d4af37",
+    color: "black",
+    border: 0,
+    borderRadius: "6px",
+    fontWeight: "bold"
   };
 
   return (
@@ -479,13 +568,7 @@ export default function AdminDashboard() {
           <p>Approved: {approvedPlayers.length}</p>
           <p>Rejected: {rejectedPlayers.length}</p>
 
-          <button onClick={loadPlayers} disabled={loading} style={{
-            padding: "12px 16px",
-            background: "#d4af37",
-            border: 0,
-            borderRadius: "6px",
-            fontWeight: "bold"
-          }}>
+          <button onClick={loadPlayers} disabled={loading} style={goldButton}>
             {loading ? "LOADING..." : "REFRESH PLAYERS"}
           </button>
 
@@ -499,10 +582,7 @@ export default function AdminDashboard() {
 
           {displayedPlayers.map(player => (
             <div key={player.id} style={cardStyle}>
-              <h3 style={{ color: "#d4af37" }}>
-                {player.player_name}
-              </h3>
-
+              <h3 style={{ color: "#d4af37" }}>{player.player_name}</h3>
               <p>District: {player.district}</p>
               <p>Phone: {player.phone_number}</p>
               <p>Team: {player.team_name}</p>
@@ -510,11 +590,7 @@ export default function AdminDashboard() {
               <p>Status: {player.status || "pending"}</p>
 
               {player.status === "pending" && (
-                <div style={{
-                  display: "flex",
-                  gap: "10px",
-                  marginTop: "15px"
-                }}>
+                <div style={{ display: "flex", gap: "10px", marginTop: "15px" }}>
                   <button
                     onClick={() => updatePlayerStatus(player.id, "approved")}
                     style={{
@@ -575,6 +651,21 @@ export default function AdminDashboard() {
           </h2>
 
           <form onSubmit={saveFixture}>
+            <label>Select Group</label>
+            <select
+              style={inputStyle}
+              name="group_name"
+              value={fixtureForm.group_name}
+              onChange={changeFixtureField}
+              required
+            >
+              {groups.map(group => (
+                <option key={group} value={group}>
+                  Group {group}
+                </option>
+              ))}
+            </select>
+
             <label>Match Day</label>
             <input style={inputStyle} type="number" name="match_day"
               min="1" required value={fixtureForm.match_day}
@@ -638,25 +729,17 @@ export default function AdminDashboard() {
             FIXTURE LIST ({fixtures.length})
           </h2>
 
-          <button onClick={loadFixtures} disabled={loading} style={{
-            padding: "12px",
-            background: "#d4af37",
-            color: "black",
-            border: 0,
-            borderRadius: "6px",
-            fontWeight: "bold"
-          }}>
+          <button onClick={loadFixtures} disabled={loading} style={goldButton}>
             REFRESH FIXTURES
           </button>
 
           {loading && <p>Loading fixtures...</p>}
-
           {!loading && fixtures.length === 0 && <p>No fixtures added yet.</p>}
 
           {fixtures.map(fixture => (
             <div key={fixture.id} style={cardStyle}>
               <h3 style={{ color: "#d4af37" }}>
-                Match Day {fixture.match_day} - Match No. {fixture.match_no}
+                GROUP {fixture.group_name || "A"} | MATCH DAY {fixture.match_day} - MATCH NO. {fixture.match_no}
               </h3>
               <h3>{fixture.player1_name} VS {fixture.player2_name}</h3>
               <p>
@@ -719,7 +802,7 @@ export default function AdminDashboard() {
               <option value="">-- Select Match --</option>
               {fixtures.map(fixture => (
                 <option key={fixture.id} value={fixture.id}>
-                  MD {fixture.match_day} - Match {fixture.match_no}:{" "}
+                  Group {fixture.group_name || "A"} | MD {fixture.match_day} - Match {fixture.match_no}:{" "}
                   {fixture.player1_name} VS {fixture.player2_name}
                 </option>
               ))}
@@ -763,18 +846,9 @@ export default function AdminDashboard() {
 
           <h2 style={{ color: "#d4af37" }}>ALL MATCH RESULTS</h2>
 
-          <button onClick={loadFixtures} disabled={loading} style={{
-            padding: "12px",
-            background: "#d4af37",
-            color: "black",
-            border: 0,
-            borderRadius: "6px",
-            fontWeight: "bold"
-          }}>
+          <button onClick={loadFixtures} disabled={loading} style={goldButton}>
             REFRESH RESULTS
           </button>
-
-          {loading && <p>Loading results...</p>}
 
           {fixtures.filter(f => f.status === "completed").length === 0 && !loading && (
             <p>No results entered yet.</p>
@@ -783,7 +857,7 @@ export default function AdminDashboard() {
           {fixtures.filter(f => f.status === "completed").map(fixture => (
             <div key={fixture.id} style={cardStyle}>
               <h3 style={{ color: "#d4af37" }}>
-                MATCH DAY {fixture.match_day} - MATCH {fixture.match_no}
+                GROUP {fixture.group_name || "A"} | MATCH DAY {fixture.match_day} - MATCH {fixture.match_no}
               </h3>
               <h3>
                 {fixture.player1_name} {fixture.player1_score} -{" "}
@@ -809,6 +883,119 @@ export default function AdminDashboard() {
               </button>
             </div>
           ))}
+        </section>
+      )}
+
+      {active === "points-table" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <h2 style={{ color: "#d4af37", textAlign: "center" }}>
+            🏆 BPL POINTS TABLE
+          </h2>
+
+          <p style={{ textAlign: "center", color: "#aaa" }}>
+            Published match results only
+          </p>
+
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(4, 1fr)",
+            gap: "8px",
+            margin: "20px 0"
+          }}>
+            {groups.map(group => (
+              <button
+                key={group}
+                onClick={() => setSelectedGroup(group)}
+                style={{
+                  padding: "12px 5px",
+                  background: selectedGroup === group ? "#d4af37" : "#171717",
+                  color: selectedGroup === group ? "#000" : "#d4af37",
+                  border: "1px solid #d4af37",
+                  borderRadius: "6px",
+                  fontWeight: "bold"
+                }}
+              >
+                GROUP {group}
+              </button>
+            ))}
+          </div>
+
+          <button onClick={loadFixtures} disabled={loading} style={{
+            ...goldButton,
+            width: "100%"
+          }}>
+            {loading ? "REFRESHING..." : "REFRESH POINTS TABLE"}
+          </button>
+
+          <h3 style={{
+            color: "#d4af37",
+            textAlign: "center",
+            marginTop: "20px"
+          }}>
+            GROUP {selectedGroup} STANDINGS
+          </h3>
+
+          {standings.length === 0 ? (
+            <p style={{ textAlign: "center", color: "#aaa" }}>
+              এই গ্রুপে এখনো কোনো Published Result নেই।
+            </p>
+          ) : (
+            <div style={{ overflowX: "auto", marginTop: "15px" }}>
+              <table style={{
+                width: "100%",
+                minWidth: "600px",
+                borderCollapse: "collapse",
+                textAlign: "center",
+                fontSize: "13px"
+              }}>
+                <thead>
+                  <tr style={{ background: "#d4af37", color: "#000" }}>
+                    {["POS", "PLAYER", "P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(label => (
+                      <th key={label} style={{
+                        padding: "11px 7px",
+                        border: "1px solid #80651e"
+                      }}>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {standings.map((player, index) => (
+                    <tr key={player.name} style={{
+                      background: index % 2 === 0 ? "#171717" : "#242424"
+                    }}>
+                      <td style={{ padding: "11px 7px" }}>{index + 1}</td>
+                      <td style={{
+                        padding: "11px 7px",
+                        textAlign: "left",
+                        fontWeight: "bold",
+                        color: "#d4af37"
+                      }}>
+                        {player.name}
+                      </td>
+                      {["P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(key => (
+                        <td key={key} style={{ padding: "11px 7px" }}>
+                          {player[key]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p style={{ color: "#aaa", fontSize: "12px", marginTop: "15px" }}>
+            P = Played | W = Win | D = Draw | L = Loss | GF = Goals For |
+            GA = Goals Against | GD = Goal Difference | PTS = Points
+          </p>
         </section>
       )}
 
