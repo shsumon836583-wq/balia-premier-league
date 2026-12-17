@@ -7,7 +7,9 @@ export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   const items = [
     ["player-approval", "PLAYER APPROVAL"],
@@ -43,6 +45,49 @@ export default function AdminDashboard() {
     }
   }
 
+  async function updatePlayer(id, status) {
+    const confirmed = window.confirm(
+      status === "approved"
+        ? "Approve this player?"
+        : "Reject this player?"
+    );
+
+    if (!confirmed) return;
+
+    setUpdatingId(id);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/players/update", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ id, status })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Update failed");
+      }
+
+      setMessage(
+        status === "approved"
+          ? "Player approved successfully!"
+          : "Player rejected successfully!"
+      );
+
+      await loadPlayers();
+
+    } catch (err) {
+      setError(err.message || "Update failed");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   useEffect(() => {
     if (
       active === "registered-players" ||
@@ -56,6 +101,10 @@ export default function AdminDashboard() {
 
   const pendingPlayers = players.filter(
     player => player.status === "pending"
+  );
+
+  const approvedPlayers = players.filter(
+    player => player.status === "approved"
   );
 
   const displayedPlayers =
@@ -113,6 +162,7 @@ export default function AdminDashboard() {
 
       {(active === "registered-players" ||
         active === "player-approval") && (
+
         <section style={{
           marginTop: "25px",
           padding: "15px",
@@ -126,32 +176,33 @@ export default function AdminDashboard() {
               : "ALL REGISTERED PLAYERS"}
           </h2>
 
-          <p>
-            Total Registered: {players.length}
-          </p>
-
-          <p>
-            Pending Approval: {pendingPlayers.length}
-          </p>
+          <p>Total Registered: {players.length}</p>
+          <p>Pending: {pendingPlayers.length}</p>
+          <p>Approved: {approvedPlayers.length}</p>
 
           <button
             onClick={loadPlayers}
+            disabled={loading}
             style={{
-              padding: "10px 16px",
+              padding: "12px 16px",
               background: "#d4af37",
               border: 0,
               borderRadius: "6px",
               fontWeight: "bold"
             }}
           >
-            REFRESH PLAYERS
+            {loading ? "LOADING..." : "REFRESH PLAYERS"}
           </button>
 
-          {loading && <p>Loading players...</p>}
+          {message && (
+            <p style={{ color: "#00df80" }}>{message}</p>
+          )}
 
           {error && (
             <p style={{ color: "red" }}>{error}</p>
           )}
+
+          {loading && <p>Loading players...</p>}
 
           {!loading && !error && displayedPlayers.length === 0 && (
             <p>No players found.</p>
@@ -168,6 +219,7 @@ export default function AdminDashboard() {
                 borderRadius: "8px"
               }}
             >
+
               <h3 style={{ color: "#d4af37" }}>
                 {player.player_name}
               </h3>
@@ -178,10 +230,60 @@ export default function AdminDashboard() {
               <p>eFootball ID: {player.efootball_user_id}</p>
 
               <p>
-                Status: {player.status || "pending"}
+                Status: <strong>{player.status}</strong>
               </p>
+
+              {player.status === "pending" && (
+                <div style={{
+                  display: "flex",
+                  gap: "10px",
+                  marginTop: "15px"
+                }}>
+
+                  <button
+                    disabled={updatingId !== null}
+                    onClick={() =>
+                      updatePlayer(player.id, "approved")
+                    }
+                    style={{
+                      flex: 1,
+                      padding: "12px 5px",
+                      background: "#087c45",
+                      color: "white",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: "bold"
+                    }}
+                  >
+                    {updatingId === player.id
+                      ? "WAIT..."
+                      : "APPROVE"}
+                  </button>
+
+                  <button
+                    disabled={updatingId !== null}
+                    onClick={() =>
+                      updatePlayer(player.id, "rejected")
+                    }
+                    style={{
+                      flex: 1,
+                      padding: "12px 5px",
+                      background: "#a32222",
+                      color: "white",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: "bold"
+                    }}
+                  >
+                    REJECT
+                  </button>
+
+                </div>
+              )}
+
             </div>
           ))}
+
         </section>
       )}
 
