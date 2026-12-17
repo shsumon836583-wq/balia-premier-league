@@ -1,3 +1,4 @@
+
 "use client";
 
 export default function AdminDashboard() {
@@ -28,7 +29,9 @@ export default function AdminDashboard() {
 
       <hr style={{ borderColor: "#d4af37" }} />
 
-      <h2 style={{ color: "#d4af37" }}>ADMIN DASHBOARD</h2>
+      <h2 style={{ color: "#d4af37" }}>
+        ADMIN DASHBOARD
+      </h2>
 
       <section style={{
         display: "grid",
@@ -50,5 +53,4 @@ export default function AdminDashboard() {
       </section>
     </main>
   );
-          }
- 
+}
