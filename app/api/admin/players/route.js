@@ -1,9 +1,11 @@
+
 import { createHmac, timingSafeEqual } from "crypto";
 
 export const runtime = "nodejs";
 
 function verifyAdmin(request) {
   const cookie = request.headers.get("cookie") || "";
+
   const token = cookie
     .split(";")
     .map(item => item.trim())
@@ -36,11 +38,20 @@ function verifyAdmin(request) {
       Buffer.from(payload, "base64url").toString()
     );
 
-    return data.username === process.env.ADMIN_USERNAME &&
-      data.exp > Date.now();
+    return (
+      data.username === process.env.ADMIN_USERNAME &&
+      data.exp > Date.now()
+    );
   } catch {
     return false;
   }
+}
+
+function getSupabaseConfig() {
+  return {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    key: process.env.SUPABASE_SERVICE_ROLE_KEY
+  };
 }
 
 export async function GET(request) {
@@ -52,8 +63,7 @@ export async function GET(request) {
       );
     }
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const { url, key } = getSupabaseConfig();
 
     if (!url || !key) {
       return Response.json(
@@ -83,10 +93,84 @@ export async function GET(request) {
     }
 
     return Response.json({ players: data });
+
   } catch {
     return Response.json(
       { message: "Server error" },
       { status: 500 }
     );
   }
+}
+
+export async function PATCH(request) {
+  try {
+    if (!verifyAdmin(request)) {
+      return Response.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const { id, payment_status } = await request.json();
+
+    if (!id || !["approved", "rejected", "pending"].includes(payment_status)) {
+      return Response.json(
+        { message: "Invalid payment information" },
+        { status: 400 }
+      );
+    }
+
+    const { url, key } = getSupabaseConfig();
+
+    if (!url || !key) {
+      return Response.json(
+        { message: "Supabase configuration missing" },
+        { status: 500 }
+      );
+    }
+
+    const response = await fetch(
+      `${url}/rest/v1/players?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation"
+        },
+        body: JSON.stringify({
+          payment_status
+        }),
+        cache: "no-store"
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return Response.json(
+        { message: "Payment update failed", details: data },
+        { status: response.status }
+      );
+    }
+
+    if (!data || data.length === 0) {
+      return Response.json(
+        { message: "Player not found" },
+        { status: 404 }
+      );
+    }
+
+    return Response.json({
+      message: "Payment status updated successfully",
+      player: data[0]
+    });
+
+  } catch {
+    return Response.json(
+      { message: "Server error" },
+      { status: 500 }
+    );
   }
+}
