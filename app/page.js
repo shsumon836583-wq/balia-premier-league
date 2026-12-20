@@ -116,12 +116,133 @@ export default function Home() {
           🏆 BALIA PREMIER LEAGUE
         </h1>
 
-        <h3>BPL SEASON 1</h3>
+        <h3 style={{ color: "#d4af37" }}>
+          BPL SEASON 3
+        </h3>
 
         <p style={{ color: "#aaa" }}>
           Official eFootball Tournament Website
         </p>
       </header>
+
+      {/* SEASON 3 ANNOUNCEMENT */}
+
+      <section style={{
+        maxWidth: "500px",
+        margin: "0 auto 25px",
+        padding: "22px",
+        border: "2px solid #d4af37",
+        borderRadius: "12px",
+        background: "linear-gradient(145deg, #17120a, #101010)",
+        textAlign: "center"
+      }}>
+
+        <h2 style={{
+          color: "#d4af37",
+          marginTop: "0",
+          fontSize: "23px"
+        }}>
+          🚨 OFFICIAL ANNOUNCEMENT 🚨
+        </h2>
+
+        <h2 style={{
+          color: "#fff",
+          fontSize: "22px"
+        }}>
+          🏆 SEASON 3 IS COMING!
+        </h2>
+
+        <p style={{
+          color: "#d4af37",
+          fontSize: "19px",
+          fontWeight: "bold"
+        }}>
+          📅 STARTING DATE: 26 DECEMBER
+        </p>
+
+        <p style={{
+          color: "#ccc",
+          lineHeight: "1.6"
+        }}>
+          নতুন সিজন, নতুন লড়াই, নতুন স্বপ্ন!
+          আবারও ফিরছে ইফুটবলের মহারণ।
+        </p>
+
+        <div style={{
+          borderTop: "1px solid #80651e",
+          marginTop: "20px",
+          paddingTop: "15px"
+        }}>
+
+          <h2 style={{ color: "#d4af37" }}>
+            💰 PRIZE MONEY 💰
+          </h2>
+
+          {[
+            ["🥇 1st Place", "৳১,২০০"],
+            ["🥈 2nd Place", "৳৫০০"],
+            ["🥉 3rd Place", "৳২৫০"],
+            ["🏅 4th Place", "৳১২৫"]
+          ].map((item, index) => (
+            <div key={index} style={{
+              display: "flex",
+              justifyContent: "space-between",
+              padding: "11px 12px",
+              marginBottom: "8px",
+              background: "#211b0e",
+              borderRadius: "7px",
+              border: "1px solid #57451a"
+            }}>
+              <strong>{item[0]}</strong>
+              <strong style={{ color: "#d4af37" }}>
+                {item[1]}
+              </strong>
+            </div>
+          ))}
+
+          <h3 style={{
+            color: "#d4af37",
+            marginTop: "22px"
+          }}>
+            ⚽ SPECIAL AWARDS
+          </h3>
+
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            padding: "11px 12px",
+            background: "#211b0e",
+            borderRadius: "7px",
+            marginBottom: "8px"
+          }}>
+            <strong>🔥 Top Scorer</strong>
+            <strong style={{ color: "#d4af37" }}>৳৭৫</strong>
+          </div>
+
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            padding: "11px 12px",
+            background: "#211b0e",
+            borderRadius: "7px"
+          }}>
+            <strong>🧤 Best Gloves</strong>
+            <strong style={{ color: "#d4af37" }}>৳৭৫</strong>
+          </div>
+
+        </div>
+
+        <h3 style={{
+          color: "#d4af37",
+          marginTop: "22px",
+          marginBottom: "0"
+        }}>
+          THE BATTLE FOR GLORY! 🔥
+        </h3>
+
+      </section>
+
+      {/* PLAYER REGISTRATION */}
 
       <section style={{
         maxWidth: "500px",
@@ -143,7 +264,7 @@ export default function Home() {
           textAlign: "center",
           color: "#aaa"
         }}>
-          Register for Balia Premier League Season 1
+          Register for Balia Premier League Season 3
         </p>
 
         <form onSubmit={handleSubmit}>
