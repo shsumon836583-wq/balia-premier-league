@@ -1,28 +1,41 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 
+const seasons = [1, 2, 3];
+const groups = "ABCDEFGH".split("");
+
 export default function PointsTable() {
   const [fixtures, setFixtures] = useState([]);
+  const [season, setSeason] = useState("1");
   const [group, setGroup] = useState("A");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/points-table")
+    setLoading(true);
+    setError("");
+
+    fetch(`/api/points-table?season=${season}`, {
+      cache: "no-store"
+    })
       .then((res) => {
         if (!res.ok) throw new Error("Points table load failed");
         return res.json();
       })
       .then((data) => setFixtures(data.fixtures || []))
-      .catch(() => setError("Points Table লোড করা যাচ্ছে না।"))
+      .catch(() => {
+        setError("Points Table লোড করা যাচ্ছে না।");
+        setFixtures([]);
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [season]);
 
   const players = {};
 
   fixtures
-    .filter((match) => match.group_name === group)
+    .filter((match) => (match.group_name || "A") === group)
     .forEach((match) => {
       const p1 = match.player1_name;
       const p2 = match.player2_name;
@@ -91,17 +104,54 @@ export default function PointsTable() {
       padding: "16px",
       fontFamily: "Arial"
     }}>
-      <h1 style={{ textAlign: "center", color: "#f5c542" }}>
-        BPL SEASON 1
+
+      <h1 style={{
+        textAlign: "center",
+        color: "#f5c542"
+      }}>
+        BPL SEASON {season}
       </h1>
 
       <h2 style={{ textAlign: "center" }}>
         POINTS TABLE
       </h2>
 
-      <p style={{ textAlign: "center", color: "#aaa" }}>
+      <p style={{
+        textAlign: "center",
+        color: "#aaa"
+      }}>
         Official Group Standings
       </p>
+
+      <label style={{
+        display: "block",
+        color: "#f5c542",
+        fontWeight: "bold",
+        marginTop: "25px"
+      }}>
+        SELECT SEASON
+      </label>
+
+      <select
+        value={season}
+        onChange={(e) => setSeason(e.target.value)}
+        style={{
+          width: "100%",
+          padding: "13px",
+          marginTop: "8px",
+          background: "#171717",
+          color: "#f5c542",
+          border: "1px solid #f5c542",
+          borderRadius: "6px",
+          fontSize: "16px"
+        }}
+      >
+        {seasons.map((s) => (
+          <option key={s} value={String(s)}>
+            Season {s}
+          </option>
+        ))}
+      </select>
 
       <div style={{
         display: "flex",
@@ -110,7 +160,7 @@ export default function PointsTable() {
         gap: "8px",
         margin: "20px 0"
       }}>
-        {"ABCDEFGH".split("").map((g) => (
+        {groups.map((g) => (
           <button
             key={g}
             onClick={() => setGroup(g)}
@@ -129,13 +179,20 @@ export default function PointsTable() {
       </div>
 
       {loading ? (
-        <p style={{ textAlign: "center" }}>Loading...</p>
+        <p style={{ textAlign: "center" }}>
+          Loading...
+        </p>
       ) : error ? (
-        <p style={{ textAlign: "center", color: "red" }}>{error}</p>
+        <p style={{
+          textAlign: "center",
+          color: "red"
+        }}>
+          {error}
+        </p>
       ) : (
         <>
           <h3 style={{ color: "#f5c542" }}>
-            GROUP {group}
+            SEASON {season} - GROUP {group}
           </h3>
 
           <div style={{ overflowX: "auto" }}>
@@ -147,8 +204,14 @@ export default function PointsTable() {
               fontSize: "13px"
             }}>
               <thead>
-                <tr style={{ background: "#292929", color: "#f5c542" }}>
-                  {["POS", "PLAYER", "P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map((h) => (
+                <tr style={{
+                  background: "#292929",
+                  color: "#f5c542"
+                }}>
+                  {[
+                    "POS", "PLAYER", "P", "W", "D",
+                    "L", "GF", "GA", "GD", "PTS"
+                  ].map((h) => (
                     <th key={h} style={{
                       padding: "12px 7px",
                       borderBottom: "1px solid #444"
@@ -166,7 +229,7 @@ export default function PointsTable() {
                       textAlign: "center",
                       padding: "25px"
                     }}>
-                      এখনো কোনো প্রকাশিত ম্যাচের ফলাফল নেই।
+                      এই Season ও Group-এ এখনো কোনো প্রকাশিত ম্যাচের ফলাফল নেই।
                     </td>
                   </tr>
                 ) : standings.map((p, i) => (
@@ -174,14 +237,26 @@ export default function PointsTable() {
                     textAlign: "center",
                     borderBottom: "1px solid #333"
                   }}>
-                    <td style={{ padding: "12px 7px" }}>{i + 1}</td>
+                    <td style={{ padding: "12px 7px" }}>
+                      {i + 1}
+                    </td>
+
                     <td style={{
                       padding: "12px 7px",
                       textAlign: "left",
-                      fontWeight: "bold"
-                    }}>{p.name}</td>
-                    {["P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map((key) => (
-                      <td key={key} style={{ padding: "12px 7px" }}>
+                      fontWeight: "bold",
+                      color: "#f5c542"
+                    }}>
+                      {p.name}
+                    </td>
+
+                    {[
+                      "P", "W", "D", "L",
+                      "GF", "GA", "GD", "PTS"
+                    ].map((key) => (
+                      <td key={key} style={{
+                        padding: "12px 7px"
+                      }}>
                         {p[key]}
                       </td>
                     ))}
@@ -199,8 +274,8 @@ export default function PointsTable() {
         marginTop: "30px",
         fontSize: "12px"
       }}>
-        Balia Premier League • Season 1
+        Balia Premier League • Season {season}
       </p>
     </main>
   );
-    }
+}
