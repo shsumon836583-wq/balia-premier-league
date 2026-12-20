@@ -9,7 +9,9 @@ export default function Home() {
     district: "",
     phone_number: "",
     team_name: "",
-    efootball_user_id: ""
+    efootball_user_id: "",
+    payment_method: "",
+    transaction_id: ""
   });
 
   const [loading, setLoading] = useState(false);
@@ -51,6 +53,14 @@ export default function Home() {
         throw new Error("Database configuration missing");
       }
 
+      if (!form.payment_method) {
+        throw new Error("Please select a payment method");
+      }
+
+      if (!form.transaction_id.trim()) {
+        throw new Error("Please enter your Transaction ID");
+      }
+
       const response = await fetch(
         `${url}/rest/v1/players`,
         {
@@ -67,6 +77,10 @@ export default function Home() {
             phone_number: form.phone_number.trim(),
             team_name: form.team_name.trim(),
             efootball_user_id: form.efootball_user_id.trim(),
+            payment_method: form.payment_method,
+            transaction_id: form.transaction_id.trim(),
+            payment_status: "pending",
+            entry_fee: 60,
             status: "pending"
           })
         }
@@ -75,18 +89,23 @@ export default function Home() {
       if (!response.ok) {
         const data = await response.json();
         throw new Error(
-          data.message || data.details || "Registration failed"
+          data.message || data.details || data.hint ||
+          "Registration failed"
         );
       }
 
-      setMessage("Registration submitted successfully!");
+      setMessage(
+        "Registration submitted! Your payment is waiting for admin verification."
+      );
 
       setForm({
         player_name: "",
         district: "",
         phone_number: "",
         team_name: "",
-        efootball_user_id: ""
+        efootball_user_id: "",
+        payment_method: "",
+        transaction_id: ""
       });
 
     } catch (err) {
@@ -133,116 +152,56 @@ export default function Home() {
         padding: "22px",
         border: "2px solid #d4af37",
         borderRadius: "12px",
-        background: "linear-gradient(145deg, #17120a, #101010)",
+        background: "#101010",
         textAlign: "center"
       }}>
 
-        <h2 style={{
-          color: "#d4af37",
-          marginTop: "0",
-          fontSize: "23px"
-        }}>
+        <h2 style={{ color: "#d4af37" }}>
           🚨 OFFICIAL ANNOUNCEMENT 🚨
         </h2>
 
-        <h2 style={{
-          color: "#fff",
-          fontSize: "22px"
-        }}>
-          🏆 SEASON 3 IS COMING!
+        <h2>🏆 SEASON 3 IS COMING!</h2>
+
+        <h3 style={{ color: "#d4af37" }}>
+          📅 STARTING DATE: 26 DECEMBER
+        </h3>
+
+        <p style={{ color: "#ccc" }}>
+          নতুন সিজন, নতুন লড়াই, নতুন স্বপ্ন!
+        </p>
+
+        <hr style={{ borderColor: "#80651e" }} />
+
+        <h2 style={{ color: "#d4af37" }}>
+          💰 PRIZE MONEY
         </h2>
 
-        <p style={{
-          color: "#d4af37",
-          fontSize: "19px",
-          fontWeight: "bold"
-        }}>
-          📅 STARTING DATE: 26 DECEMBER
-        </p>
-
-        <p style={{
-          color: "#ccc",
-          lineHeight: "1.6"
-        }}>
-          নতুন সিজন, নতুন লড়াই, নতুন স্বপ্ন!
-          আবারও ফিরছে ইফুটবলের মহারণ।
-        </p>
-
-        <div style={{
-          borderTop: "1px solid #80651e",
-          marginTop: "20px",
-          paddingTop: "15px"
-        }}>
-
-          <h2 style={{ color: "#d4af37" }}>
-            💰 PRIZE MONEY 💰
-          </h2>
-
-          {[
-            ["🥇 1st Place", "৳১,২০০"],
-            ["🥈 2nd Place", "৳৫০০"],
-            ["🥉 3rd Place", "৳২৫০"],
-            ["🏅 4th Place", "৳১২৫"]
-          ].map((item, index) => (
-            <div key={index} style={{
-              display: "flex",
-              justifyContent: "space-between",
-              padding: "11px 12px",
-              marginBottom: "8px",
-              background: "#211b0e",
-              borderRadius: "7px",
-              border: "1px solid #57451a"
-            }}>
-              <strong>{item[0]}</strong>
-              <strong style={{ color: "#d4af37" }}>
-                {item[1]}
-              </strong>
-            </div>
-          ))}
-
-          <h3 style={{
-            color: "#d4af37",
-            marginTop: "22px"
-          }}>
-            ⚽ SPECIAL AWARDS
-          </h3>
-
-          <div style={{
+        {[
+          ["🥇 1st Place", "৳১,২০০"],
+          ["🥈 2nd Place", "৳৫০০"],
+          ["🥉 3rd Place", "৳২৫০"],
+          ["🏅 4th Place", "৳১২৫"],
+          ["⚽ Top Scorer", "৳৭৫"],
+          ["🧤 Best Gloves", "৳৭৫"]
+        ].map((item, index) => (
+          <div key={index} style={{
             display: "flex",
             justifyContent: "space-between",
-            padding: "11px 12px",
-            background: "#211b0e",
-            borderRadius: "7px",
-            marginBottom: "8px"
-          }}>
-            <strong>🔥 Top Scorer</strong>
-            <strong style={{ color: "#d4af37" }}>৳৭৫</strong>
-          </div>
-
-          <div style={{
-            display: "flex",
-            justifyContent: "space-between",
-            padding: "11px 12px",
+            padding: "11px",
+            marginBottom: "8px",
             background: "#211b0e",
             borderRadius: "7px"
           }}>
-            <strong>🧤 Best Gloves</strong>
-            <strong style={{ color: "#d4af37" }}>৳৭৫</strong>
+            <strong>{item[0]}</strong>
+            <strong style={{ color: "#d4af37" }}>
+              {item[1]}
+            </strong>
           </div>
-
-        </div>
-
-        <h3 style={{
-          color: "#d4af37",
-          marginTop: "22px",
-          marginBottom: "0"
-        }}>
-          THE BATTLE FOR GLORY! 🔥
-        </h3>
+        ))}
 
       </section>
 
-      {/* PLAYER REGISTRATION */}
+      {/* REGISTRATION */}
 
       <section style={{
         maxWidth: "500px",
@@ -320,12 +279,88 @@ export default function Home() {
             required
           />
 
+          {/* PAYMENT SECTION */}
+
+          <div style={{
+            marginTop: "12px",
+            padding: "16px",
+            background: "#211b0e",
+            border: "1px solid #80651e",
+            borderRadius: "10px"
+          }}>
+
+            <h2 style={{
+              textAlign: "center",
+              color: "#d4af37"
+            }}>
+              💰 PAYMENT DETAILS
+            </h2>
+
+            <h2 style={{
+              textAlign: "center",
+              color: "#fff"
+            }}>
+              Registration Fee: ৳৬০
+            </h2>
+
+            <p style={{ color: "#d4af37" }}>
+              bKash Personal: 01960419391
+            </p>
+
+            <p style={{ color: "#d4af37" }}>
+              Nagad Personal: 01960419391
+            </p>
+
+            <p style={{
+              color: "#ccc",
+              fontSize: "13px",
+              lineHeight: "1.6"
+            }}>
+              Send Money করে ৬০ টাকা পেমেন্ট করুন।
+              এরপর নিচে Payment Method এবং Transaction ID দিন।
+            </p>
+
+            <label>Payment Method</label>
+
+            <select
+              style={inputStyle}
+              name="payment_method"
+              value={form.payment_method}
+              onChange={handleChange}
+              required
+            >
+              <option value="">Select Payment Method</option>
+              <option value="bKash">bKash</option>
+              <option value="Nagad">Nagad</option>
+            </select>
+
+            <label>Transaction ID</label>
+
+            <input
+              style={inputStyle}
+              name="transaction_id"
+              value={form.transaction_id}
+              onChange={handleChange}
+              placeholder="Enter your Transaction ID"
+              required
+            />
+
+            <p style={{
+              color: "#facc15",
+              fontSize: "13px"
+            }}>
+              ⚠️ Payment verification will be done by Admin.
+            </p>
+
+          </div>
+
           <button
             type="submit"
             disabled={loading}
             style={{
               width: "100%",
               padding: "15px",
+              marginTop: "18px",
               background: "#d4af37",
               color: "black",
               border: "none",
@@ -366,7 +401,7 @@ export default function Home() {
           fontSize: "13px",
           marginTop: "18px"
         }}>
-          Registration will remain pending until admin approval.
+          Registration and payment will remain pending until admin approval.
         </p>
 
       </section>
