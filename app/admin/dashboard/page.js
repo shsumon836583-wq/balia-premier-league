@@ -22,7 +22,12 @@ const emptyResult = {
 };
 
 const groups = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
+// Fixture seasons আগের মতোই রাখা হয়েছে
 const seasons = [1, 2, 3];
+
+// Approved Players-এর জন্য শুধু এই তিনটি Season
+const playerSeasons = [3, 4, 5];
 
 const inputStyle = {
   width: "100%",
@@ -61,6 +66,10 @@ export default function AdminDashboard() {
   const [selectedSeason, setSelectedSeason] = useState("1");
   const [selectedGroup, setSelectedGroup] = useState("A");
 
+  // Approved Players season tab
+  const [approvedSeason, setApprovedSeason] = useState(3);
+  const [changingSeasonId, setChangingSeasonId] = useState(null);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -73,7 +82,6 @@ export default function AdminDashboard() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
-  // MATCH BANNER STATES
   const [bannerLoading, setBannerLoading] = useState({});
   const [bannerMessage, setBannerMessage] = useState("");
   const [bannerError, setBannerError] = useState("");
@@ -97,7 +105,6 @@ export default function AdminDashboard() {
     fixture => Number(fixture.season || 1) === Number(selectedSeason)
   );
 
-  // BACK BUTTON
   function handleBack() {
     if (window.history.length > 1) {
       window.history.back();
@@ -120,7 +127,7 @@ export default function AdminDashboard() {
       if (!response.ok) throw new Error("Logout failed");
 
       window.location.replace("/admin");
-    } catch (err) {
+    } catch {
       setLoggingOut(false);
       alert("Logout failed. Please try again.");
     }
@@ -202,6 +209,40 @@ export default function AdminDashboard() {
     }
   }
 
+  // APPROVED PLAYER SEASON CHANGE
+  async function updatePlayerSeason(id, season) {
+    setChangingSeasonId(id);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/players", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          season: Number(season)
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Season update failed");
+      }
+
+      setMessage(
+        `${data.player?.player_name || "Player"} moved to Season ${season} successfully!`
+      );
+
+      await loadPlayers();
+    } catch (err) {
+      setError(err.message || "Season update failed");
+    } finally {
+      setChangingSeasonId(null);
+    }
+  }
+
   async function deletePlayer(id, playerName) {
     const confirmed = window.confirm(
       `Are you sure you want to permanently delete ${playerName}?\n\nThis will remove the player's registration and payment details.`
@@ -258,7 +299,6 @@ export default function AdminDashboard() {
     }
   }
 
-  // UPLOAD FIXTURE OR RESULT BANNER
   async function uploadMatchBanner(fixtureId, type, file) {
     if (!file) return;
 
@@ -313,7 +353,6 @@ export default function AdminDashboard() {
     }
   }
 
-  // DELETE FIXTURE OR RESULT BANNER
   async function deleteMatchBanner(fixtureId, type) {
     const bannerName =
       type === "fixture" ? "Fixture Banner" : "Result Banner";
@@ -385,12 +424,17 @@ export default function AdminDashboard() {
     player => player.status === "rejected"
   );
 
+  // Only approved players of the selected season
+  const approvedPlayersForSeason = approvedPlayers.filter(
+    player => Number(player.season || 3) === approvedSeason
+  );
+
   let displayedPlayers = players;
 
   if (active === "player-approval") {
     displayedPlayers = pendingPlayers;
   } else if (active === "approved-players") {
-    displayedPlayers = approvedPlayers;
+    displayedPlayers = approvedPlayersForSeason;
   } else if (active === "rejected-players") {
     displayedPlayers = rejectedPlayers;
   }
@@ -747,7 +791,6 @@ export default function AdminDashboard() {
     );
   }
 
-  // REUSABLE BANNER CONTROLS
   function BannerControls({ fixture, type }) {
     const isFixture = type === "fixture";
     const imageUrl = isFixture
@@ -854,7 +897,6 @@ export default function AdminDashboard() {
       fontFamily: "Arial"
     }}>
 
-      {/* BACK BUTTON */}
       <button
         type="button"
         onClick={handleBack}
@@ -949,6 +991,73 @@ export default function AdminDashboard() {
           {error && <p style={{ color: "#ff5555" }}>{error}</p>}
           {loading && <p>Loading players...</p>}
 
+          {/* APPROVED PLAYER SEASON TABS */}
+          {active === "approved-players" && (
+            <div style={{
+              marginTop: "20px",
+              padding: "12px",
+              background: "#101010",
+              border: "1px solid #80651e",
+              borderRadius: "10px"
+            }}>
+              <h3 style={{
+                color: "#d4af37",
+                textAlign: "center",
+                marginTop: "5px"
+              }}>
+                SELECT APPROVED PLAYERS SEASON
+              </h3>
+
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: "8px"
+              }}>
+                {playerSeasons.map(season => {
+                  const count = approvedPlayers.filter(
+                    player => Number(player.season || 3) === season
+                  ).length;
+
+                  return (
+                    <button
+                      key={season}
+                      type="button"
+                      onClick={() => setApprovedSeason(season)}
+                      style={{
+                        padding: "13px 5px",
+                        background: approvedSeason === season
+                          ? "#d4af37"
+                          : "#202020",
+                        color: approvedSeason === season
+                          ? "#000"
+                          : "#d4af37",
+                        border: "1px solid #d4af37",
+                        borderRadius: "7px",
+                        fontWeight: "bold"
+                      }}
+                    >
+                      SEASON {season}
+                      <br />
+                      ({count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              <h3 style={{
+                color: "#d4af37",
+                textAlign: "center",
+                marginBottom: 0
+              }}>
+                SEASON {approvedSeason} APPROVED PLAYERS
+              </h3>
+
+              <p style={{ textAlign: "center", color: "#aaa" }}>
+                Total: {approvedPlayersForSeason.length} players
+              </p>
+            </div>
+          )}
+
           {!loading && !error && displayedPlayers.length === 0 && (
             <p>No players found.</p>
           )}
@@ -1003,28 +1112,58 @@ export default function AdminDashboard() {
                   </p>
 
                   {active === "approved-players" && (
-                    <button
-                      onClick={() => deletePlayer(player.id, player.player_name)}
-                      disabled={deletingId === player.id}
-                      style={{
-                        width: "100%",
-                        padding: "13px",
-                        marginTop: "12px",
-                        background: "#b91c1c",
-                        color: "white",
-                        border: 0,
-                        borderRadius: "7px",
+                    <>
+                      <label style={{
+                        display: "block",
+                        color: "#d4af37",
                         fontWeight: "bold",
-                        cursor: deletingId === player.id
-                          ? "not-allowed"
-                          : "pointer",
-                        opacity: deletingId === player.id ? 0.6 : 1
-                      }}
-                    >
-                      {deletingId === player.id
-                        ? "DELETING..."
-                        : "🗑 DELETE PLAYER"}
-                    </button>
+                        marginTop: "15px"
+                      }}>
+                        CHANGE PLAYER SEASON
+                      </label>
+
+                      <select
+                        style={inputStyle}
+                        value={String(player.season || 3)}
+                        disabled={changingSeasonId === player.id}
+                        onChange={e => updatePlayerSeason(player.id, e.target.value)}
+                      >
+                        {playerSeasons.map(season => (
+                          <option key={season} value={String(season)}>
+                            Season {season}
+                          </option>
+                        ))}
+                      </select>
+
+                      {changingSeasonId === player.id && (
+                        <p style={{ color: "#d4af37" }}>
+                          Updating season...
+                        </p>
+                      )}
+
+                      <button
+                        onClick={() => deletePlayer(player.id, player.player_name)}
+                        disabled={deletingId === player.id}
+                        style={{
+                          width: "100%",
+                          padding: "13px",
+                          marginTop: "12px",
+                          background: "#b91c1c",
+                          color: "white",
+                          border: 0,
+                          borderRadius: "7px",
+                          fontWeight: "bold",
+                          cursor: deletingId === player.id
+                            ? "not-allowed"
+                            : "pointer",
+                          opacity: deletingId === player.id ? 0.6 : 1
+                        }}
+                      >
+                        {deletingId === player.id
+                          ? "DELETING..."
+                          : "🗑 DELETE PLAYER"}
+                      </button>
+                    </>
                   )}
                 </>
               )}
