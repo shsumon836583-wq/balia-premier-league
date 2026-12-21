@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -23,6 +24,35 @@ const emptyResult = {
 const groups = ["A", "B", "C", "D", "E", "F", "G", "H"];
 const seasons = [1, 2, 3];
 
+const inputStyle = {
+  width: "100%",
+  padding: "12px",
+  marginTop: "6px",
+  marginBottom: "14px",
+  background: "#222",
+  color: "white",
+  border: "1px solid #80651e",
+  borderRadius: "6px",
+  boxSizing: "border-box"
+};
+
+const cardStyle = {
+  marginTop: "15px",
+  padding: "15px",
+  background: "#171717",
+  border: "1px solid #80651e",
+  borderRadius: "8px"
+};
+
+const goldButton = {
+  padding: "12px",
+  background: "#d4af37",
+  color: "black",
+  border: 0,
+  borderRadius: "6px",
+  fontWeight: "bold"
+};
+
 export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
   const [players, setPlayers] = useState([]);
@@ -40,6 +70,7 @@ export default function AdminDashboard() {
 
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const items = [
     ["player-approval", "PLAYER APPROVAL"],
@@ -59,6 +90,28 @@ export default function AdminDashboard() {
   const seasonFixtures = fixtures.filter(
     fixture => Number(fixture.season || 1) === Number(selectedSeason)
   );
+
+  async function handleLogout() {
+    if (loggingOut) return;
+
+    setLoggingOut(true);
+
+    try {
+      const response = await fetch("/api/admin/logout", {
+        method: "POST",
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        throw new Error("Logout failed");
+      }
+
+      window.location.replace("/admin");
+    } catch (err) {
+      setLoggingOut(false);
+      alert("Logout failed. Please try again.");
+    }
+  }
 
   async function loadPlayers() {
     setLoading(true);
@@ -441,780 +494,831 @@ export default function AdminDashboard() {
 
     return "MATCH DRAW";
   }
-// Season এবং Group অনুযায়ী Points Table
-function getGroupStandings(group) {
-  const groupFixtures = seasonFixtures.filter(
-    fixture =>
-      (fixture.group_name || "A") === group &&
-      fixture.status === "completed" &&
-      fixture.result_published === true &&
-      fixture.player1_score != null &&
-      fixture.player2_score != null
-  );
 
-  const table = {};
+  function getGroupStandings(group) {
+    const groupFixtures = seasonFixtures.filter(
+      fixture =>
+        (fixture.group_name || "A") === group &&
+        fixture.status === "completed" &&
+        fixture.result_published === true &&
+        fixture.player1_score != null &&
+        fixture.player2_score != null
+    );
 
-  function addPlayer(name) {
-    if (!name) return;
+    const table = {};
 
-    if (!table[name]) {
-      table[name] = {
-        name,
-        P: 0,
-        W: 0,
-        D: 0,
-        L: 0,
-        GF: 0,
-        GA: 0,
-        GD: 0,
-        PTS: 0
-      };
+    function addPlayer(name) {
+      if (!name) return;
+
+      if (!table[name]) {
+        table[name] = {
+          name,
+          P: 0,
+          W: 0,
+          D: 0,
+          L: 0,
+          GF: 0,
+          GA: 0,
+          GD: 0,
+          PTS: 0
+        };
+      }
     }
+
+    groupFixtures.forEach(fixture => {
+      const p1 = fixture.player1_name;
+      const p2 = fixture.player2_name;
+      const s1 = Number(fixture.player1_score);
+      const s2 = Number(fixture.player2_score);
+
+      if (!p1 || !p2 || !Number.isFinite(s1) || !Number.isFinite(s2)) {
+        return;
+      }
+
+      addPlayer(p1);
+      addPlayer(p2);
+
+      table[p1].P += 1;
+      table[p2].P += 1;
+
+      table[p1].GF += s1;
+      table[p1].GA += s2;
+      table[p2].GF += s2;
+      table[p2].GA += s1;
+
+      if (s1 > s2) {
+        table[p1].W += 1;
+        table[p2].L += 1;
+        table[p1].PTS += 3;
+      } else if (s2 > s1) {
+        table[p2].W += 1;
+        table[p1].L += 1;
+        table[p2].PTS += 3;
+      } else {
+        table[p1].D += 1;
+        table[p2].D += 1;
+        table[p1].PTS += 1;
+        table[p2].PTS += 1;
+      }
+    });
+
+    return Object.values(table)
+      .map(player => ({
+        ...player,
+        GD: player.GF - player.GA
+      }))
+      .sort((a, b) =>
+        b.PTS - a.PTS ||
+        b.GD - a.GD ||
+        b.GF - a.GF ||
+        a.name.localeCompare(b.name)
+      );
   }
 
-  groupFixtures.forEach(fixture => {
-    const p1 = fixture.player1_name;
-    const p2 = fixture.player2_name;
-    const s1 = Number(fixture.player1_score);
-    const s2 = Number(fixture.player2_score);
+  const standings = getGroupStandings(selectedGroup);
 
-    if (!p1 || !p2 || !Number.isFinite(s1) || !Number.isFinite(s2)) {
-      return;
-    }
+  function SeasonSelector() {
+    return (
+      <>
+        <label style={{ color: "#d4af37", fontWeight: "bold" }}>
+          SELECT SEASON
+        </label>
 
-    addPlayer(p1);
-    addPlayer(p2);
-
-    table[p1].P += 1;
-    table[p2].P += 1;
-
-    table[p1].GF += s1;
-    table[p1].GA += s2;
-    table[p2].GF += s2;
-    table[p2].GA += s1;
-
-    if (s1 > s2) {
-      table[p1].W += 1;
-      table[p2].L += 1;
-      table[p1].PTS += 3;
-    } else if (s2 > s1) {
-      table[p2].W += 1;
-      table[p1].L += 1;
-      table[p2].PTS += 3;
-    } else {
-      table[p1].D += 1;
-      table[p2].D += 1;
-      table[p1].PTS += 1;
-      table[p2].PTS += 1;
-    }
-  });
-
-  return Object.values(table)
-    .map(player => ({
-      ...player,
-      GD: player.GF - player.GA
-    }))
-    .sort((a, b) =>
-      b.PTS - a.PTS ||
-      b.GD - a.GD ||
-      b.GF - a.GF ||
-      a.name.localeCompare(b.name)
-    );
-}
-
-const standings = getGroupStandings(selectedGroup);
-
-const inputStyle = {
-  width: "100%",
-  padding: "12px",
-  marginTop: "6px",
-  marginBottom: "14px",
-  background: "#222",
-  color: "white",
-  border: "1px solid #80651e",
-  borderRadius: "6px",
-  boxSizing: "border-box"
-};
-
-const cardStyle = {
-  marginTop: "15px",
-  padding: "15px",
-  background: "#171717",
-  border: "1px solid #80651e",
-  borderRadius: "8px"
-};
-
-const goldButton = {
-  padding: "12px",
-  background: "#d4af37",
-  color: "black",
-  border: 0,
-  borderRadius: "6px",
-  fontWeight: "bold"
-};
-
-function SeasonSelector() {
-  return (
-    <>
-      <label style={{ color: "#d4af37", fontWeight: "bold" }}>
-        SELECT SEASON
-      </label>
-
-      <select
-        style={inputStyle}
-        value={selectedSeason}
-        onChange={e => {
-          setSelectedSeason(e.target.value);
-          setResultForm(emptyResult);
-          setMessage("");
-          setError("");
-        }}
-      >
-        {seasons.map(season => (
-          <option key={season} value={String(season)}>
-            Season {season}
-          </option>
-        ))}
-      </select>
-    </>
-  );
-}
-
-return (
-  <main style={{
-    minHeight: "100vh",
-    background: "#080808",
-    color: "white",
-    padding: "20px",
-    fontFamily: "Arial"
-  }}>
-
-    <h1 style={{ color: "#d4af37", textAlign: "center" }}>
-      👑 BPL ADMIN PANEL
-    </h1>
-
-    <h2 style={{ color: "#d4af37" }}>
-      {current ? current[1] : "ADMIN DASHBOARD"}
-    </h2>
-
-    <button onClick={() => setActive("dashboard")}>
-      HOME
-    </button>
-
-    <section style={{
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-      gap: "12px",
-      marginTop: "20px"
-    }}>
-      {items.map(([id, name]) => (
-        <button
-          key={id}
-          onClick={() => setActive(id)}
-          style={{
-            padding: "20px 8px",
-            background: active === id ? "#d4af37" : "#151515",
-            color: active === id ? "#000" : "#d4af37",
-            border: "1px solid #d4af37",
-            borderRadius: "10px",
-            fontWeight: "bold"
+        <select
+          style={inputStyle}
+          value={selectedSeason}
+          onChange={e => {
+            setSelectedSeason(e.target.value);
+            setResultForm(emptyResult);
+            setMessage("");
+            setError("");
           }}
         >
-          {name}
-        </button>
-      ))}
-    </section>
+          {seasons.map(season => (
+            <option key={season} value={String(season)}>
+              Season {season}
+            </option>
+          ))}
+        </select>
+      </>
+    );
+  }
 
-    {isPlayerSection && (
-      <section style={{
-        marginTop: "25px",
-        padding: "15px",
-        border: "1px solid #d4af37",
-        borderRadius: "10px"
-      }}>
-        <h2 style={{ color: "#d4af37" }}>{current?.[1]}</h2>
+  return (
+    <main style={{
+      minHeight: "100vh",
+      background: "#080808",
+      color: "white",
+      padding: "20px",
+      fontFamily: "Arial"
+    }}>
 
-        <p>Total Registered: {players.length}</p>
-        <p>Pending: {pendingPlayers.length}</p>
-        <p>Approved: {approvedPlayers.length}</p>
-        <p>Rejected: {rejectedPlayers.length}</p>
-
-        <button onClick={loadPlayers} disabled={loading} style={goldButton}>
-          {loading ? "LOADING..." : "REFRESH PLAYERS"}
-        </button>
-
-        {message && <p style={{ color: "#4ade80" }}>{message}</p>}
-        {error && <p style={{ color: "#ff5555" }}>{error}</p>}
-        {loading && <p>Loading players...</p>}
-
-        {!loading && !error && displayedPlayers.length === 0 && (
-          <p>No players found.</p>
-        )}
-
-        {displayedPlayers.map(player => (
-          <div key={player.id} style={cardStyle}>
-            <h3 style={{ color: "#d4af37" }}>{player.player_name}</h3>
-            <p>District: {player.district}</p>
-            <p>Phone: {player.phone_number}</p>
-            <p>Team: {player.team_name}</p>
-            <p>eFootball ID: {player.efootball_user_id}</p>
-            <p>Status: {player.status || "pending"}</p>
-
-            {player.status === "pending" && (
-              <div style={{ display: "flex", gap: "10px", marginTop: "15px" }}>
-                <button
-                  onClick={() => updatePlayerStatus(player.id, "approved")}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    background: "#15803d",
-                    color: "white",
-                    border: 0,
-                    borderRadius: "6px",
-                    fontWeight: "bold"
-                  }}
-                >
-                  APPROVE
-                </button>
-
-                <button
-                  onClick={() => updatePlayerStatus(player.id, "rejected")}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    background: "#b91c1c",
-                    color: "white",
-                    border: 0,
-                    borderRadius: "6px",
-                    fontWeight: "bold"
-                  }}
-                >
-                  REJECT
-                </button>
-              </div>
-            )}
-
-            {player.status === "approved" && (
-              <p style={{ color: "#4ade80", fontWeight: "bold" }}>
-                ✓ APPROVED
-              </p>
-            )}
-
-            {player.status === "rejected" && (
-              <p style={{ color: "#ff5555", fontWeight: "bold" }}>
-                ✕ REJECTED
-              </p>
-            )}
-          </div>
-        ))}
-      </section>
-    )}
-{active === "fixtures-management" && (
-  <section style={{
-    marginTop: "25px",
-    padding: "15px",
-    border: "1px solid #d4af37",
-    borderRadius: "10px"
-  }}>
-    <h2 style={{ color: "#d4af37" }}>
-      {editingId ? "EDIT FIXTURE" : "ADD NEW FIXTURE"}
-    </h2>
-
-    <form onSubmit={saveFixture}>
-      <label>Select Season</label>
-      <select
-        style={inputStyle}
-        name="season"
-        value={fixtureForm.season}
-        onChange={changeFixtureField}
-        required
-      >
-        {seasons.map(season => (
-          <option key={season} value={String(season)}>
-            Season {season}
-          </option>
-        ))}
-      </select>
-
-      <label>Select Group</label>
-      <select
-        style={inputStyle}
-        name="group_name"
-        value={fixtureForm.group_name}
-        onChange={changeFixtureField}
-        required
-      >
-        {groups.map(group => (
-          <option key={group} value={group}>
-            Group {group}
-          </option>
-        ))}
-      </select>
-
-      <label>Match Day</label>
-      <input style={inputStyle} type="number" name="match_day"
-        min="1" required value={fixtureForm.match_day}
-        onChange={changeFixtureField} placeholder="Example: 1" />
-
-      <label>Match Number</label>
-      <input style={inputStyle} type="number" name="match_no"
-        min="1" required value={fixtureForm.match_no}
-        onChange={changeFixtureField} placeholder="Example: 1" />
-
-      <label>Player 1 Name</label>
-      <input style={inputStyle} name="player1_name" required
-        value={fixtureForm.player1_name} onChange={changeFixtureField}
-        placeholder="Player 1 name" />
-
-      <label>Player 1 District</label>
-      <input style={inputStyle} name="player1_district"
-        value={fixtureForm.player1_district} onChange={changeFixtureField}
-        placeholder="Player 1 district" />
-
-      <label>Player 2 Name</label>
-      <input style={inputStyle} name="player2_name" required
-        value={fixtureForm.player2_name} onChange={changeFixtureField}
-        placeholder="Player 2 name" />
-
-      <label>Player 2 District</label>
-      <input style={inputStyle} name="player2_district"
-        value={fixtureForm.player2_district} onChange={changeFixtureField}
-        placeholder="Player 2 district" />
-
-      <label>Match Date & Time</label>
-      <input style={inputStyle} type="datetime-local" name="match_time"
-        value={fixtureForm.match_time} onChange={changeFixtureField} />
-
-      <button type="submit" disabled={saving} style={{
-        width: "100%",
-        padding: "14px",
-        background: "#d4af37",
-        color: "black",
-        border: 0,
-        borderRadius: "7px",
-        fontWeight: "bold"
-      }}>
-        {saving ? "SAVING..." : editingId ? "UPDATE FIXTURE" : "ADD FIXTURE"}
-      </button>
-
-      {editingId && (
-        <button type="button" onClick={resetFixtureForm}
-          style={{ width: "100%", padding: "12px", marginTop: "10px" }}>
-          CANCEL EDIT
-        </button>
-      )}
-    </form>
-
-    {message && <p style={{ color: "#4ade80" }}>{message}</p>}
-    {error && <p style={{ color: "#ff5555" }}>{error}</p>}
-
-    <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
-
-    <h2 style={{ color: "#d4af37" }}>
-      FIXTURE LIST - SEASON {selectedSeason} ({seasonFixtures.length})
-    </h2>
-
-    <SeasonSelector />
-
-    <button onClick={loadFixtures} disabled={loading} style={goldButton}>
-      REFRESH FIXTURES
-    </button>
-
-    {loading && <p>Loading fixtures...</p>}
-
-    {!loading && seasonFixtures.length === 0 && (
-      <p>No fixtures added in Season {selectedSeason}.</p>
-    )}
-
-    {seasonFixtures.map(fixture => (
-      <div key={fixture.id} style={cardStyle}>
-        <h3 style={{ color: "#d4af37" }}>
-          SEASON {fixture.season || 1} | GROUP {fixture.group_name || "A"} |
-          MATCH DAY {fixture.match_day} - MATCH NO. {fixture.match_no}
-        </h3>
-
-        <h3>{fixture.player1_name} VS {fixture.player2_name}</h3>
-
-        <p>
-          {fixture.player1_district || "N/A"} VS{" "}
-          {fixture.player2_district || "N/A"}
-        </p>
-
-        <p>
-          Time: {fixture.match_time
-            ? new Date(fixture.match_time).toLocaleString()
-            : "Not set"}
-        </p>
-
-        <p>Status: {fixture.status}</p>
-
-        <button onClick={() => editFixture(fixture)} style={{
-          padding: "10px 15px",
-          marginRight: "8px",
-          background: "#d4af37",
-          border: 0,
-          borderRadius: "5px"
-        }}>
-          EDIT
-        </button>
-
-        <button onClick={() => deleteFixture(fixture.id)} style={{
-          padding: "10px 15px",
+      <button
+        onClick={handleLogout}
+        disabled={loggingOut}
+        style={{
+          display: "block",
+          margin: "0 auto 18px",
+          padding: "12px 25px",
           background: "#b91c1c",
           color: "white",
           border: 0,
-          borderRadius: "5px"
-        }}>
-          DELETE
-        </button>
-      </div>
-    ))}
-  </section>
-)}
+          borderRadius: "7px",
+          fontWeight: "bold",
+          cursor: "pointer"
+        }}
+      >
+        {loggingOut ? "LOGGING OUT..." : "LOGOUT"}
+      </button>
 
-{active === "match-results" && (
-  <section style={{
-    marginTop: "25px",
-    padding: "15px",
-    border: "1px solid #d4af37",
-    borderRadius: "10px"
-  }}>
-    <h2 style={{ color: "#d4af37" }}>🏆 MATCH RESULT MANAGEMENT</h2>
+      <h1 style={{ color: "#d4af37", textAlign: "center" }}>
+        👑 BPL ADMIN PANEL
+      </h1>
 
-    <SeasonSelector />
+      <h2 style={{ color: "#d4af37" }}>
+        {current ? current[1] : "ADMIN DASHBOARD"}
+      </h2>
 
-    <form onSubmit={saveMatchResult}>
-      <label>Select Match - Season {selectedSeason}</label>
+      <button onClick={() => setActive("dashboard")}>
+        HOME
+      </button>
 
-      <select style={inputStyle} required value={resultForm.fixture_id}
-        onChange={e => {
-          const fixture = seasonFixtures.find(
-            item => item.id === e.target.value
-          );
-
-          setResultForm({
-            fixture_id: e.target.value,
-            player1_score: fixture?.player1_score ?? "",
-            player2_score: fixture?.player2_score ?? ""
-          });
-
-          setError("");
-          setMessage("");
-        }}>
-        <option value="">-- Select Match --</option>
-
-        {seasonFixtures.map(fixture => (
-          <option key={fixture.id} value={fixture.id}>
-            Group {fixture.group_name || "A"} | MD {fixture.match_day} -
-            Match {fixture.match_no}: {fixture.player1_name} VS {fixture.player2_name}
-          </option>
-        ))}
-      </select>
-
-      {resultForm.fixture_id && (
-        <>
-          <label>Player 1 Score</label>
-          <input style={inputStyle} type="number" min="0" step="1"
-            required value={resultForm.player1_score}
-            onChange={e => setResultForm({
-              ...resultForm,
-              player1_score: e.target.value
-            })} placeholder="Player 1 goals" />
-
-          <label>Player 2 Score</label>
-          <input style={inputStyle} type="number" min="0" step="1"
-            required value={resultForm.player2_score}
-            onChange={e => setResultForm({
-              ...resultForm,
-              player2_score: e.target.value
-            })} placeholder="Player 2 goals" />
-
-          <button type="submit" disabled={saving} style={{
-            width: "100%",
-            padding: "14px",
-            background: "#d4af37",
-            color: "black",
-            border: 0,
-            borderRadius: "7px",
-            fontWeight: "bold"
-          }}>
-            {saving ? "SAVING..." : "SAVE MATCH RESULT"}
+      <section style={{
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr",
+        gap: "12px",
+        marginTop: "20px"
+      }}>
+        {items.map(([id, name]) => (
+          <button
+            key={id}
+            onClick={() => setActive(id)}
+            style={{
+              padding: "20px 8px",
+              background: active === id ? "#d4af37" : "#151515",
+              color: active === id ? "#000" : "#d4af37",
+              border: "1px solid #d4af37",
+              borderRadius: "10px",
+              fontWeight: "bold"
+            }}
+          >
+            {name}
           </button>
-        </>
+        ))}
+      </section>
+
+      {isPlayerSection && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <h2 style={{ color: "#d4af37" }}>{current?.[1]}</h2>
+
+          <p>Total Registered: {players.length}</p>
+          <p>Pending: {pendingPlayers.length}</p>
+          <p>Approved: {approvedPlayers.length}</p>
+          <p>Rejected: {rejectedPlayers.length}</p>
+
+          <button onClick={loadPlayers} disabled={loading} style={goldButton}>
+            {loading ? "LOADING..." : "REFRESH PLAYERS"}
+          </button>
+
+          {message && <p style={{ color: "#4ade80" }}>{message}</p>}
+          {error && <p style={{ color: "#ff5555" }}>{error}</p>}
+          {loading && <p>Loading players...</p>}
+
+          {!loading && !error && displayedPlayers.length === 0 && (
+            <p>No players found.</p>
+          )}
+
+          {displayedPlayers.map(player => (
+            <div key={player.id} style={cardStyle}>
+              <h3 style={{ color: "#d4af37" }}>{player.player_name}</h3>
+              <p>District: {player.district}</p>
+              <p>Phone: {player.phone_number}</p>
+              <p>Team: {player.team_name}</p>
+              <p>eFootball ID: {player.efootball_user_id}</p>
+              <p>Status: {player.status || "pending"}</p>
+
+              {player.status === "pending" && (
+                <div style={{ display: "flex", gap: "10px", marginTop: "15px" }}>
+                  <button
+                    onClick={() => updatePlayerStatus(player.id, "approved")}
+                    style={{
+                      flex: 1,
+                      padding: "12px",
+                      background: "#15803d",
+                      color: "white",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: "bold"
+                    }}
+                  >
+                    APPROVE
+                  </button>
+
+                  <button
+                    onClick={() => updatePlayerStatus(player.id, "rejected")}
+                    style={{
+                      flex: 1,
+                      padding: "12px",
+                      background: "#b91c1c",
+                      color: "white",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: "bold"
+                    }}
+                  >
+                    REJECT
+                  </button>
+                </div>
+              )}
+
+              {player.status === "approved" && (
+                <p style={{ color: "#4ade80", fontWeight: "bold" }}>
+                  ✓ APPROVED
+                </p>
+              )}
+
+              {player.status === "rejected" && (
+                <p style={{ color: "#ff5555", fontWeight: "bold" }}>
+                  ✕ REJECTED
+                </p>
+              )}
+            </div>
+          ))}
+        </section>
       )}
-    </form>
 
-    {message && <p style={{ color: "#4ade80" }}>{message}</p>}
-    {error && <p style={{ color: "#ff5555" }}>{error}</p>}
-
-    <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
-
-    <h2 style={{ color: "#d4af37" }}>
-      ALL MATCH RESULTS - SEASON {selectedSeason}
-    </h2>
-
-    <button onClick={loadFixtures} disabled={loading} style={goldButton}>
-      REFRESH RESULTS
-    </button>
-
-    {seasonFixtures.filter(f => f.status === "completed").length === 0 && !loading && (
-      <p>No results entered in Season {selectedSeason}.</p>
-    )}
-
-    {seasonFixtures.filter(f => f.status === "completed").map(fixture => (
-      <div key={fixture.id} style={cardStyle}>
-        <h3 style={{ color: "#d4af37" }}>
-          SEASON {fixture.season || 1} | GROUP {fixture.group_name || "A"} |
-          MATCH DAY {fixture.match_day} - MATCH {fixture.match_no}
-        </h3>
-
-        <h3>
-          {fixture.player1_name} {fixture.player1_score} -{" "}
-          {fixture.player2_score} {fixture.player2_name}
-        </h3>
-
-        <p style={{ color: "#4ade80", fontWeight: "bold" }}>
-          {getWinner(fixture)}
-        </p>
-
-        <p>
-          Result Status: {fixture.result_published ? "PUBLISHED" : "NOT PUBLISHED"}
-        </p>
-
-        <button onClick={() => publishMatchResult(fixture)} style={{
-          width: "100%",
-          padding: "12px",
-          marginTop: "8px",
-          background: fixture.result_published ? "#b91c1c" : "#15803d",
-          color: "white",
-          border: 0,
-          borderRadius: "6px",
-          fontWeight: "bold"
+      {active === "fixtures-management" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
         }}>
-          {fixture.result_published ? "UNPUBLISH RESULT" : "PUBLISH RESULT"}
-        </button>
-      </div>
-    ))}
-  </section>
-)}
+          <h2 style={{ color: "#d4af37" }}>
+            {editingId ? "EDIT FIXTURE" : "ADD NEW FIXTURE"}
+          </h2>
 
-{active === "points-table" && (
-  <section style={{
-    marginTop: "25px",
-    padding: "15px",
-    border: "1px solid #d4af37",
-    borderRadius: "10px"
-  }}>
-    <h2 style={{ color: "#d4af37", textAlign: "center" }}>
-      🏆 BPL POINTS TABLE
-    </h2>
-
-    <p style={{ textAlign: "center", color: "#aaa" }}>
-      Published match results only
-    </p>
-
-    <SeasonSelector />
-
-    <h3 style={{ color: "#d4af37", textAlign: "center" }}>
-      SEASON {selectedSeason}
-    </h3>
-
-    <div style={{
-      display: "grid",
-      gridTemplateColumns: "repeat(4, 1fr)",
-      gap: "8px",
-      margin: "20px 0"
-    }}>
-      {groups.map(group => (
-        <button
-          key={group}
-          onClick={() => setSelectedGroup(group)}
-          style={{
-            padding: "12px 5px",
-            background: selectedGroup === group ? "#d4af37" : "#171717",
-            color: selectedGroup === group ? "#000" : "#d4af37",
-            border: "1px solid #d4af37",
-            borderRadius: "6px",
-            fontWeight: "bold"
-          }}
-        >
-          GROUP {group}
-        </button>
-      ))}
-    </div>
-
-    <button onClick={loadFixtures} disabled={loading} style={{
-      ...goldButton,
-      width: "100%"
-    }}>
-      {loading ? "REFRESHING..." : "REFRESH POINTS TABLE"}
-    </button>
-
-    <h3 style={{
-      color: "#d4af37",
-      textAlign: "center",
-      marginTop: "20px"
-    }}>
-      SEASON {selectedSeason} - GROUP {selectedGroup} STANDINGS
-    </h3>
-
-    {standings.length === 0 ? (
-      <p style={{ textAlign: "center", color: "#aaa" }}>
-        এই Season-এর এই গ্রুপে এখনো কোনো Published Result নেই।
-      </p>
-    ) : (
-      <div style={{ overflowX: "auto", marginTop: "15px" }}>
-        <table style={{
-          width: "100%",
-          minWidth: "600px",
-          borderCollapse: "collapse",
-          textAlign: "center",
-          fontSize: "13px"
-        }}>
-          <thead>
-            <tr style={{ background: "#d4af37", color: "#000" }}>
-              {["POS", "PLAYER", "P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(label => (
-                <th key={label} style={{
-                  padding: "11px 7px",
-                  border: "1px solid #80651e"
-                }}>
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-
-          <tbody>
-            {standings.map((player, index) => (
-              <tr key={player.name} style={{
-                background: index % 2 === 0 ? "#171717" : "#242424"
-              }}>
-                <td style={{ padding: "11px 7px" }}>{index + 1}</td>
-
-                <td style={{
-                  padding: "11px 7px",
-                  textAlign: "left",
-                  fontWeight: "bold",
-                  color: "#d4af37"
-                }}>
-                  {player.name}
-                </td>
-
-                {["P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(key => (
-                  <td key={key} style={{ padding: "11px 7px" }}>
-                    {player[key]}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-
-    <p style={{ color: "#aaa", fontSize: "12px", marginTop: "15px" }}>
-      P = Played | W = Win | D = Draw | L = Loss | GF = Goals For |
-      GA = Goals Against | GD = Goal Difference | PTS = Points
-    </p>
-  </section>
-)}
-
-{active === "payments" && (
-  <section style={{
-    marginTop: "25px",
-    padding: "15px",
-    border: "1px solid #d4af37",
-    borderRadius: "10px"
-  }}>
-    <h2 style={{ color: "#d4af37" }}>💳 PAYMENT MANAGEMENT</h2>
-
-    <p>Total Registered Players: {players.length}</p>
-    <p>Pending Payments: {players.filter(player => (player.payment_status || "pending") === "pending").length}</p>
-    <p>Approved Payments: {players.filter(player => player.payment_status === "approved").length}</p>
-    <p>Rejected Payments: {players.filter(player => player.payment_status === "rejected").length}</p>
-
-    <button onClick={loadPlayers} disabled={loading} style={goldButton}>
-      {loading ? "LOADING..." : "REFRESH PAYMENTS"}
-    </button>
-
-    {message && <p style={{ color: "#4ade80" }}>{message}</p>}
-    {error && <p style={{ color: "#ff5555" }}>{error}</p>}
-    {loading && <p>Loading payment records...</p>}
-
-    {!loading && !error && players.length === 0 && (
-      <p>No registered players found.</p>
-    )}
-
-    {players.map(player => (
-      <div key={player.id} style={cardStyle}>
-        <h3 style={{ color: "#d4af37" }}>{player.player_name || "Unnamed Player"}</h3>
-        <p>Phone: {player.phone_number || "N/A"}</p>
-        <p>District: {player.district || "N/A"}</p>
-        <p>Entry Fee: ৳{player.entry_fee ?? 60}</p>
-        <p>Payment Method: {player.payment_method || "Not submitted"}</p>
-        <p>Transaction ID: {player.transaction_id || "Not submitted"}</p>
-        <p>Registration Status: {player.status || "pending"}</p>
-        <p>Payment Status: {player.payment_status || "pending"}</p>
-
-        {(player.payment_status || "pending") === "pending" && (
-          <div style={{ display: "flex", gap: "10px", marginTop: "15px" }}>
-            <button
-              onClick={() => updatePaymentStatus(player.id, "approved")}
-              style={{
-                flex: 1,
-                padding: "12px",
-                background: "#15803d",
-                color: "white",
-                border: 0,
-                borderRadius: "6px",
-                fontWeight: "bold"
-              }}
+          <form onSubmit={saveFixture}>
+            <label>Select Season</label>
+            <select
+              style={inputStyle}
+              name="season"
+              value={fixtureForm.season}
+              onChange={changeFixtureField}
+              required
             >
-              APPROVE PAYMENT
+              {seasons.map(season => (
+                <option key={season} value={String(season)}>
+                  Season {season}
+                </option>
+              ))}
+            </select>
+
+            <label>Select Group</label>
+            <select
+              style={inputStyle}
+              name="group_name"
+              value={fixtureForm.group_name}
+              onChange={changeFixtureField}
+              required
+            >
+              {groups.map(group => (
+                <option key={group} value={group}>
+                  Group {group}
+                </option>
+              ))}
+            </select>
+
+            <label>Match Day</label>
+            <input
+              style={inputStyle}
+              type="number"
+              name="match_day"
+              min="1"
+              required
+              value={fixtureForm.match_day}
+              onChange={changeFixtureField}
+              placeholder="Example: 1"
+            />
+
+            <label>Match Number</label>
+            <input
+              style={inputStyle}
+              type="number"
+              name="match_no"
+              min="1"
+              required
+              value={fixtureForm.match_no}
+              onChange={changeFixtureField}
+              placeholder="Example: 1"
+            />
+
+            <label>Player 1 Name</label>
+            <input
+              style={inputStyle}
+              name="player1_name"
+              required
+              value={fixtureForm.player1_name}
+              onChange={changeFixtureField}
+              placeholder="Player 1 name"
+            />
+
+            <label>Player 1 District</label>
+            <input
+              style={inputStyle}
+              name="player1_district"
+              value={fixtureForm.player1_district}
+              onChange={changeFixtureField}
+              placeholder="Player 1 district"
+            />
+
+            <label>Player 2 Name</label>
+            <input
+              style={inputStyle}
+              name="player2_name"
+              required
+              value={fixtureForm.player2_name}
+              onChange={changeFixtureField}
+              placeholder="Player 2 name"
+            />
+
+            <label>Player 2 District</label>
+            <input
+              style={inputStyle}
+              name="player2_district"
+              value={fixtureForm.player2_district}
+              onChange={changeFixtureField}
+              placeholder="Player 2 district"
+            />
+
+            <label>Match Date & Time</label>
+            <input
+              style={inputStyle}
+              type="datetime-local"
+              name="match_time"
+              value={fixtureForm.match_time}
+              onChange={changeFixtureField}
+            />
+
+            <button type="submit" disabled={saving} style={{
+              width: "100%",
+              padding: "14px",
+              background: "#d4af37",
+              color: "black",
+              border: 0,
+              borderRadius: "7px",
+              fontWeight: "bold"
+            }}>
+              {saving ? "SAVING..." : editingId ? "UPDATE FIXTURE" : "ADD FIXTURE"}
             </button>
 
-            <button
-              onClick={() => updatePaymentStatus(player.id, "rejected")}
-              style={{
-                flex: 1,
-                padding: "12px",
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetFixtureForm}
+                style={{ width: "100%", padding: "12px", marginTop: "10px" }}
+              >
+                CANCEL EDIT
+              </button>
+            )}
+          </form>
+
+          {message && <p style={{ color: "#4ade80" }}>{message}</p>}
+          {error && <p style={{ color: "#ff5555" }}>{error}</p>}
+
+          <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
+
+          <h2 style={{ color: "#d4af37" }}>
+            FIXTURE LIST - SEASON {selectedSeason} ({seasonFixtures.length})
+          </h2>
+
+          <SeasonSelector />
+
+          <button onClick={loadFixtures} disabled={loading} style={goldButton}>
+            REFRESH FIXTURES
+          </button>
+
+          {loading && <p>Loading fixtures...</p>}
+
+          {!loading && seasonFixtures.length === 0 && (
+            <p>No fixtures added in Season {selectedSeason}.</p>
+          )}
+
+          {seasonFixtures.map(fixture => (
+            <div key={fixture.id} style={cardStyle}>
+              <h3 style={{ color: "#d4af37" }}>
+                SEASON {fixture.season || 1} | GROUP {fixture.group_name || "A"} |
+                MATCH DAY {fixture.match_day} - MATCH NO. {fixture.match_no}
+              </h3>
+
+              <h3>{fixture.player1_name} VS {fixture.player2_name}</h3>
+
+              <p>
+                {fixture.player1_district || "N/A"} VS{" "}
+                {fixture.player2_district || "N/A"}
+              </p>
+
+              <p>
+                Time: {fixture.match_time
+                  ? new Date(fixture.match_time).toLocaleString()
+                  : "Not set"}
+              </p>
+
+              <p>Status: {fixture.status}</p>
+
+              <button onClick={() => editFixture(fixture)} style={{
+                padding: "10px 15px",
+                marginRight: "8px",
+                background: "#d4af37",
+                border: 0,
+                borderRadius: "5px"
+              }}>
+                EDIT
+              </button>
+
+              <button onClick={() => deleteFixture(fixture.id)} style={{
+                padding: "10px 15px",
                 background: "#b91c1c",
                 color: "white",
                 border: 0,
-                borderRadius: "6px",
-                fontWeight: "bold"
+                borderRadius: "5px"
+              }}>
+                DELETE
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {active === "match-results" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <h2 style={{ color: "#d4af37" }}>🏆 MATCH RESULT MANAGEMENT</h2>
+
+          <SeasonSelector />
+
+          <form onSubmit={saveMatchResult}>
+            <label>Select Match - Season {selectedSeason}</label>
+
+            <select
+              style={inputStyle}
+              required
+              value={resultForm.fixture_id}
+              onChange={e => {
+                const fixture = seasonFixtures.find(
+                  item => item.id === e.target.value
+                );
+
+                setResultForm({
+                  fixture_id: e.target.value,
+                  player1_score: fixture?.player1_score ?? "",
+                  player2_score: fixture?.player2_score ?? ""
+                });
+
+                setError("");
+                setMessage("");
               }}
             >
-              REJECT PAYMENT
-            </button>
+              <option value="">-- Select Match --</option>
+
+              {seasonFixtures.map(fixture => (
+                <option key={fixture.id} value={fixture.id}>
+                  Group {fixture.group_name || "A"} | MD {fixture.match_day} -
+                  Match {fixture.match_no}: {fixture.player1_name} VS {fixture.player2_name}
+                </option>
+              ))}
+            </select>
+
+            {resultForm.fixture_id && (
+              <>
+                <label>Player 1 Score</label>
+                <input
+                  style={inputStyle}
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={resultForm.player1_score}
+                  onChange={e => setResultForm({
+                    ...resultForm,
+                    player1_score: e.target.value
+                  })}
+                  placeholder="Player 1 goals"
+                />
+
+                <label>Player 2 Score</label>
+                <input
+                  style={inputStyle}
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={resultForm.player2_score}
+                  onChange={e => setResultForm({
+                    ...resultForm,
+                    player2_score: e.target.value
+                  })}
+                  placeholder="Player 2 goals"
+                />
+
+                <button type="submit" disabled={saving} style={{
+                  width: "100%",
+                  padding: "14px",
+                  background: "#d4af37",
+                  color: "black",
+                  border: 0,
+                  borderRadius: "7px",
+                  fontWeight: "bold"
+                }}>
+                  {saving ? "SAVING..." : "SAVE MATCH RESULT"}
+                </button>
+              </>
+            )}
+          </form>
+
+          {message && <p style={{ color: "#4ade80" }}>{message}</p>}
+          {error && <p style={{ color: "#ff5555" }}>{error}</p>}
+
+          <hr style={{ margin: "25px 0", borderColor: "#80651e" }} />
+
+          <h2 style={{ color: "#d4af37" }}>
+            ALL MATCH RESULTS - SEASON {selectedSeason}
+          </h2>
+
+          <button onClick={loadFixtures} disabled={loading} style={goldButton}>
+            REFRESH RESULTS
+          </button>
+
+          {seasonFixtures.filter(f => f.status === "completed").length === 0 && !loading && (
+            <p>No results entered in Season {selectedSeason}.</p>
+          )}
+
+          {seasonFixtures.filter(f => f.status === "completed").map(fixture => (
+            <div key={fixture.id} style={cardStyle}>
+              <h3 style={{ color: "#d4af37" }}>
+                SEASON {fixture.season || 1} | GROUP {fixture.group_name || "A"} |
+                MATCH DAY {fixture.match_day} - MATCH {fixture.match_no}
+              </h3>
+
+              <h3>
+                {fixture.player1_name} {fixture.player1_score} -{" "}
+                {fixture.player2_score} {fixture.player2_name}
+              </h3>
+
+              <p style={{ color: "#4ade80", fontWeight: "bold" }}>
+                {getWinner(fixture)}
+              </p>
+
+              <p>
+                Result Status: {fixture.result_published ? "PUBLISHED" : "NOT PUBLISHED"}
+              </p>
+
+              <button onClick={() => publishMatchResult(fixture)} style={{
+                width: "100%",
+                padding: "12px",
+                marginTop: "8px",
+                background: fixture.result_published ? "#b91c1c" : "#15803d",
+                color: "white",
+                border: 0,
+                borderRadius: "6px",
+                fontWeight: "bold"
+              }}>
+                {fixture.result_published ? "UNPUBLISH RESULT" : "PUBLISH RESULT"}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {active === "points-table" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <h2 style={{ color: "#d4af37", textAlign: "center" }}>
+            🏆 BPL POINTS TABLE
+          </h2>
+
+          <p style={{ textAlign: "center", color: "#aaa" }}>
+            Published match results only
+          </p>
+
+          <SeasonSelector />
+
+          <h3 style={{ color: "#d4af37", textAlign: "center" }}>
+            SEASON {selectedSeason}
+          </h3>
+
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(4, 1fr)",
+            gap: "8px",
+            margin: "20px 0"
+          }}>
+            {groups.map(group => (
+              <button
+                key={group}
+                onClick={() => setSelectedGroup(group)}
+                style={{
+                  padding: "12px 5px",
+                  background: selectedGroup === group ? "#d4af37" : "#171717",
+                  color: selectedGroup === group ? "#000" : "#d4af37",
+                  border: "1px solid #d4af37",
+                  borderRadius: "6px",
+                  fontWeight: "bold"
+                }}
+              >
+                GROUP {group}
+              </button>
+            ))}
           </div>
-        )}
 
-        {player.payment_status === "approved" && (
-          <p style={{ color: "#4ade80", fontWeight: "bold" }}>✓ PAYMENT APPROVED</p>
-        )}
+          <button onClick={loadFixtures} disabled={loading} style={{
+            ...goldButton,
+            width: "100%"
+          }}>
+            {loading ? "REFRESHING..." : "REFRESH POINTS TABLE"}
+          </button>
 
-        {player.payment_status === "rejected" && (
-          <p style={{ color: "#ff5555", fontWeight: "bold" }}>✕ PAYMENT REJECTED</p>
-        )}
-      </div>
-    ))}
-  </section>
-)}
+          <h3 style={{
+            color: "#d4af37",
+            textAlign: "center",
+            marginTop: "20px"
+          }}>
+            SEASON {selectedSeason} - GROUP {selectedGroup} STANDINGS
+          </h3>
 
-{active === "dashboard" && (
-  <section style={{
-    marginTop: "25px",
-    padding: "20px",
-    border: "1px solid #d4af37",
-    borderRadius: "10px"
-  }}>
-    <h2 style={{ color: "#d4af37" }}>WELCOME ADMIN</h2>
-    <p>Balia Premier League Management System</p>
-  </section>
-)}
+          {standings.length === 0 ? (
+            <p style={{ textAlign: "center", color: "#aaa" }}>
+              এই Season-এর এই গ্রুপে এখনো কোনো Published Result নেই।
+            </p>
+          ) : (
+            <div style={{ overflowX: "auto", marginTop: "15px" }}>
+              <table style={{
+                width: "100%",
+                minWidth: "600px",
+                borderCollapse: "collapse",
+                textAlign: "center",
+                fontSize: "13px"
+              }}>
+                <thead>
+                  <tr style={{ background: "#d4af37", color: "#000" }}>
+                    {["POS", "PLAYER", "P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(label => (
+                      <th key={label} style={{
+                        padding: "11px 7px",
+                        border: "1px solid #80651e"
+                      }}>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
 
-</main>
+                <tbody>
+                  {standings.map((player, index) => (
+                    <tr key={player.name} style={{
+                      background: index % 2 === 0 ? "#171717" : "#242424"
+                    }}>
+                      <td style={{ padding: "11px 7px" }}>{index + 1}</td>
 
-);
+                      <td style={{
+                        padding: "11px 7px",
+                        textAlign: "left",
+                        fontWeight: "bold",
+                        color: "#d4af37"
+                      }}>
+                        {player.name}
+                      </td>
+
+                      {["P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(key => (
+                        <td key={key} style={{ padding: "11px 7px" }}>
+                          {player[key]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p style={{ color: "#aaa", fontSize: "12px", marginTop: "15px" }}>
+            P = Played | W = Win | D = Draw | L = Loss | GF = Goals For |
+            GA = Goals Against | GD = Goal Difference | PTS = Points
+          </p>
+        </section>
+      )}
+
+      {active === "payments" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <h2 style={{ color: "#d4af37" }}>💳 PAYMENT MANAGEMENT</h2>
+
+          <p>Total Registered Players: {players.length}</p>
+          <p>Pending Payments: {players.filter(player => (player.payment_status || "pending") === "pending").length}</p>
+          <p>Approved Payments: {players.filter(player => player.payment_status === "approved").length}</p>
+          <p>Rejected Payments: {players.filter(player => player.payment_status === "rejected").length}</p>
+
+          <button onClick={loadPlayers} disabled={loading} style={goldButton}>
+            {loading ? "LOADING..." : "REFRESH PAYMENTS"}
+          </button>
+
+          {message && <p style={{ color: "#4ade80" }}>{message}</p>}
+          {error && <p style={{ color: "#ff5555" }}>{error}</p>}
+          {loading && <p>Loading payment records...</p>}
+
+          {!loading && !error && players.length === 0 && (
+            <p>No registered players found.</p>
+          )}
+
+          {players.map(player => (
+            <div key={player.id} style={cardStyle}>
+              <h3 style={{ color: "#d4af37" }}>{player.player_name || "Unnamed Player"}</h3>
+              <p>Phone: {player.phone_number || "N/A"}</p>
+              <p>District: {player.district || "N/A"}</p>
+              <p>Entry Fee: ৳{player.entry_fee ?? 60}</p>
+              <p>Payment Method: {player.payment_method || "Not submitted"}</p>
+              <p>Transaction ID: {player.transaction_id || "Not submitted"}</p>
+              <p>Registration Status: {player.status || "pending"}</p>
+              <p>Payment Status: {player.payment_status || "pending"}</p>
+
+              {(player.payment_status || "pending") === "pending" && (
+                <div style={{ display: "flex", gap: "10px", marginTop: "15px" }}>
+                  <button
+                    onClick={() => updatePaymentStatus(player.id, "approved")}
+                    style={{
+                      flex: 1,
+                      padding: "12px",
+                      background: "#15803d",
+                      color: "white",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: "bold"
+                    }}
+                  >
+                    APPROVE PAYMENT
+                  </button>
+
+                  <button
+                    onClick={() => updatePaymentStatus(player.id, "rejected")}
+                    style={{
+                      flex: 1,
+                      padding: "12px",
+                      background: "#b91c1c",
+                      color: "white",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: "bold"
+                    }}
+                  >
+                    REJECT PAYMENT
+                  </button>
+                </div>
+              )}
+
+              {player.payment_status === "approved" && (
+                <p style={{ color: "#4ade80", fontWeight: "bold" }}>
+                  ✓ PAYMENT APPROVED
+                </p>
+              )}
+
+              {player.payment_status === "rejected" && (
+                <p style={{ color: "#ff5555", fontWeight: "bold" }}>
+                  ✕ PAYMENT REJECTED
+                </p>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {active === "dashboard" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "20px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <h2 style={{ color: "#d4af37" }}>WELCOME ADMIN</h2>
+          <p>Balia Premier League Management System</p>
+        </section>
+      )}
+
+    </main>
+  );
 }
