@@ -2,16 +2,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 const seasons = [1, 2, 3];
 const groups = "ABCDEFGH".split("");
 
 export default function PointsTable() {
+  const router = useRouter();
+
   const [fixtures, setFixtures] = useState([]);
   const [season, setSeason] = useState("1");
   const [group, setGroup] = useState("A");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -104,6 +115,13 @@ export default function PointsTable() {
       padding: "16px",
       fontFamily: "Arial"
     }}>
+
+      <button
+        onClick={handleBack}
+        style={styles.backButton}
+      >
+        ← BACK
+      </button>
 
       <h1 style={{
         textAlign: "center",
@@ -279,3 +297,17 @@ export default function PointsTable() {
     </main>
   );
 }
+
+const styles = {
+  backButton: {
+    background: "#d4af37",
+    color: "#080808",
+    border: "1px solid #f0d36b",
+    borderRadius: "7px",
+    padding: "11px 18px",
+    fontWeight: "900",
+    fontSize: "13px",
+    cursor: "pointer",
+    marginBottom: "12px"
+  }
+};
