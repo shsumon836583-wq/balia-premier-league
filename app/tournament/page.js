@@ -1,12 +1,24 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function TournamentPage() {
+  const router = useRouter();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedSeason, setSelectedSeason] = useState("all");
+
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
 
   useEffect(() => {
     async function loadTournament() {
@@ -139,6 +151,10 @@ export default function TournamentPage() {
   if (loading) {
     return (
       <main style={styles.page}>
+        <button onClick={handleBack} style={styles.backButton}>
+          ← BACK
+        </button>
+
         <h1 style={styles.heading}>👑 BPL TOURNAMENT</h1>
         <p style={styles.center}>Loading Tournament...</p>
       </main>
@@ -148,8 +164,13 @@ export default function TournamentPage() {
   if (error) {
     return (
       <main style={styles.page}>
+        <button onClick={handleBack} style={styles.backButton}>
+          ← BACK
+        </button>
+
         <h1 style={styles.heading}>👑 BPL TOURNAMENT</h1>
         <p style={styles.error}>{error}</p>
+
         <button
           style={styles.button}
           onClick={() => window.location.reload()}
@@ -162,6 +183,10 @@ export default function TournamentPage() {
 
   return (
     <main style={styles.page}>
+      <button onClick={handleBack} style={styles.backButton}>
+        ← BACK
+      </button>
+
       <header style={styles.header}>
         <div style={styles.crown}>👑</div>
         <h1 style={styles.heading}>BPL TOURNAMENT</h1>
@@ -271,6 +296,19 @@ const styles = {
     maxWidth: "1000px",
     margin: "0 auto"
   },
+
+  backButton: {
+    background: "linear-gradient(90deg,#b88b20,#f3d36b)",
+    color: "#080808",
+    border: "none",
+    borderRadius: "7px",
+    padding: "11px 20px",
+    fontWeight: "bold",
+    fontSize: "13px",
+    cursor: "pointer",
+    marginBottom: "15px"
+  },
+
   header: {
     textAlign: "center",
     padding: "25px 10px",
