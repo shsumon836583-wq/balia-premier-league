@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -13,6 +14,7 @@ export default function PlayerDashboard() {
   const [season, setSeason] = useState(3);
   const [group, setGroup] = useState("");
   const [loading, setLoading] = useState(true);
+  const [logoutLoading, setLogoutLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -51,6 +53,32 @@ export default function PlayerDashboard() {
 
     loadDashboard();
   }, [router]);
+
+  async function handleLogout() {
+    if (logoutLoading) return;
+
+    setLogoutLoading(true);
+
+    try {
+      const response = await fetch("/api/player-logout", {
+        method: "POST",
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Logout failed");
+      }
+
+      router.replace("/player-login");
+      router.refresh();
+
+    } catch (err) {
+      setError(err.message || "Logout failed");
+      setLogoutLoading(false);
+    }
+  }
 
   const gold = "#d4af37";
 
@@ -104,6 +132,25 @@ export default function PlayerDashboard() {
         <p style={{ color: "#aaa" }}>
           BALIA PREMIER LEAGUE - SEASON {season}
         </p>
+
+        <button
+          onClick={handleLogout}
+          disabled={logoutLoading}
+          style={{
+            background: "#8b1e1e",
+            color: "white",
+            border: "1px solid #c44",
+            borderRadius: "8px",
+            padding: "13px 30px",
+            fontWeight: "bold",
+            fontSize: "15px",
+            cursor: logoutLoading ? "not-allowed" : "pointer",
+            opacity: logoutLoading ? 0.6 : 1,
+            marginTop: "12px"
+          }}
+        >
+          {logoutLoading ? "LOGGING OUT..." : "🚪 LOGOUT"}
+        </button>
       </header>
 
       {error && (
