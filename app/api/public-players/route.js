@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -13,7 +14,7 @@ export async function GET() {
     const [playersResult, fixturesResult] = await Promise.all([
       supabase
         .from("players")
-        .select("id, player_name, district, team_name")
+        .select("id, player_name, district, team_name, avatar_url")
         .eq("status", "approved")
         .eq("payment_status", "approved")
         .order("player_name", { ascending: true }),
@@ -88,6 +89,8 @@ export async function GET() {
         player_name: player.player_name,
         district: player.district,
         team_name: player.team_name,
+        avatar_url: player.avatar_url || null,
+        approval_status: "APPROVED",
         total_matches: wins + draws + losses,
         wins,
         draws,
