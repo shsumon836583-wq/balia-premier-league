@@ -174,3 +174,73 @@ export async function PATCH(request) {
     );
   }
 }
+
+// DELETE PLAYER
+export async function DELETE(request) {
+  try {
+    if (!verifyAdmin(request)) {
+      return Response.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const { id } = await request.json();
+
+    if (!id) {
+      return Response.json(
+        { message: "Player ID is required" },
+        { status: 400 }
+      );
+    }
+
+    const { url, key } = getSupabaseConfig();
+
+    if (!url || !key) {
+      return Response.json(
+        { message: "Supabase configuration missing" },
+        { status: 500 }
+      );
+    }
+
+    const response = await fetch(
+      `${url}/rest/v1/players?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          Prefer: "return=representation"
+        },
+        cache: "no-store"
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return Response.json(
+        { message: "Player delete failed", details: data },
+        { status: response.status }
+      );
+    }
+
+    if (!data || data.length === 0) {
+      return Response.json(
+        { message: "Player not found" },
+        { status: 404 }
+      );
+    }
+
+    return Response.json({
+      success: true,
+      message: "Player deleted successfully"
+    });
+
+  } catch {
+    return Response.json(
+      { message: "Server error" },
+      { status: 500 }
+    );
+  }
+}
