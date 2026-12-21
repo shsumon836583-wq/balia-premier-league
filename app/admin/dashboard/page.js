@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -73,6 +72,11 @@ export default function AdminDashboard() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
+  // MATCH BANNER STATES
+  const [bannerLoading, setBannerLoading] = useState({});
+  const [bannerMessage, setBannerMessage] = useState("");
+  const [bannerError, setBannerError] = useState("");
+
   const items = [
     ["player-approval", "PLAYER APPROVAL"],
     ["registered-players", "REGISTERED PLAYERS"],
@@ -103,9 +107,7 @@ export default function AdminDashboard() {
         cache: "no-store"
       });
 
-      if (!response.ok) {
-        throw new Error("Logout failed");
-      }
+      if (!response.ok) throw new Error("Logout failed");
 
       window.location.replace("/admin");
     } catch (err) {
@@ -190,7 +192,6 @@ export default function AdminDashboard() {
     }
   }
 
-  // DELETE APPROVED PLAYER
   async function deletePlayer(id, playerName) {
     const confirmed = window.confirm(
       `Are you sure you want to permanently delete ${playerName}?\n\nThis will remove the player's registration and payment details.`
@@ -205,9 +206,7 @@ export default function AdminDashboard() {
     try {
       const response = await fetch("/api/admin/players", {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id })
       });
 
@@ -218,9 +217,7 @@ export default function AdminDashboard() {
       }
 
       setMessage(`${playerName} deleted successfully!`);
-
       await loadPlayers();
-
     } catch (err) {
       setError(err.message || "Player delete failed");
     } finally {
@@ -248,6 +245,101 @@ export default function AdminDashboard() {
       setError(err.message || "Fixtures load failed");
     } finally {
       setLoading(false);
+    }
+  }
+
+  // UPLOAD FIXTURE OR RESULT BANNER
+  async function uploadMatchBanner(fixtureId, type, file) {
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      setBannerError("Only JPG, PNG and WEBP images are allowed.");
+      setBannerMessage("");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setBannerError("Image size must be 5 MB or less.");
+      setBannerMessage("");
+      return;
+    }
+
+    const key = `${fixtureId}-${type}`;
+
+    setBannerLoading(prev => ({ ...prev, [key]: true }));
+    setBannerError("");
+    setBannerMessage("");
+
+    try {
+      const formData = new FormData();
+      formData.append("fixture_id", fixtureId);
+      formData.append("type", type);
+      formData.append("file", file);
+
+      const response = await fetch("/api/admin/match-banner", {
+        method: "POST",
+        body: formData
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || "Banner upload failed");
+      }
+
+      setBannerMessage(
+        type === "fixture"
+          ? "Fixture banner uploaded successfully!"
+          : "Result banner uploaded successfully!"
+      );
+
+      await loadFixtures();
+    } catch (err) {
+      setBannerError(err.message || "Banner upload failed");
+    } finally {
+      setBannerLoading(prev => ({ ...prev, [key]: false }));
+    }
+  }
+
+  // DELETE FIXTURE OR RESULT BANNER
+  async function deleteMatchBanner(fixtureId, type) {
+    const bannerName =
+      type === "fixture" ? "Fixture Banner" : "Result Banner";
+
+    if (!window.confirm(`Are you sure you want to delete this ${bannerName}?`)) {
+      return;
+    }
+
+    const key = `${fixtureId}-${type}`;
+
+    setBannerLoading(prev => ({ ...prev, [key]: true }));
+    setBannerError("");
+    setBannerMessage("");
+
+    try {
+      const response = await fetch("/api/admin/match-banner", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fixture_id: fixtureId,
+          type
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || "Banner delete failed");
+      }
+
+      setBannerMessage(`${bannerName} deleted successfully!`);
+      await loadFixtures();
+    } catch (err) {
+      setBannerError(err.message || "Banner delete failed");
+    } finally {
+      setBannerLoading(prev => ({ ...prev, [key]: false }));
     }
   }
 
@@ -631,6 +723,8 @@ export default function AdminDashboard() {
             setResultForm(emptyResult);
             setMessage("");
             setError("");
+            setBannerMessage("");
+            setBannerError("");
           }}
         >
           {seasons.map(season => (
@@ -640,6 +734,104 @@ export default function AdminDashboard() {
           ))}
         </select>
       </>
+    );
+  }
+
+  // REUSABLE BANNER CONTROLS
+  function BannerControls({ fixture, type }) {
+    const isFixture = type === "fixture";
+    const imageUrl = isFixture
+      ? fixture.fixture_banner_url
+      : fixture.result_banner_url;
+
+    const key = `${fixture.id}-${type}`;
+    const busy = Boolean(bannerLoading[key]);
+
+    return (
+      <div style={{
+        marginTop: "15px",
+        padding: "12px",
+        border: "1px solid #80651e",
+        borderRadius: "8px",
+        background: "#101010"
+      }}>
+        <h4 style={{ color: "#d4af37", marginTop: 0 }}>
+          {isFixture ? "🖼 FIXTURE BANNER" : "🏆 RESULT BANNER"}
+        </h4>
+
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={isFixture ? "Fixture banner" : "Result banner"}
+            style={{
+              width: "100%",
+              maxHeight: "260px",
+              objectFit: "contain",
+              background: "#000",
+              borderRadius: "7px",
+              marginBottom: "12px"
+            }}
+          />
+        ) : (
+          <p style={{ color: "#aaa" }}>
+            No {isFixture ? "fixture" : "result"} banner uploaded yet.
+          </p>
+        )}
+
+        <label style={{
+          display: "block",
+          color: "#d4af37",
+          fontWeight: "bold",
+          marginBottom: "8px"
+        }}>
+          {imageUrl ? "CHANGE BANNER IMAGE" : "UPLOAD BANNER IMAGE"}
+        </label>
+
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          disabled={busy}
+          style={{
+            ...inputStyle,
+            background: "#171717"
+          }}
+          onChange={e => {
+            const file = e.target.files?.[0];
+            if (file) {
+              uploadMatchBanner(fixture.id, type, file);
+            }
+            e.target.value = "";
+          }}
+        />
+
+        <p style={{ color: "#aaa", fontSize: "12px" }}>
+          JPG, PNG or WEBP • Maximum 5 MB
+        </p>
+
+        {imageUrl && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => deleteMatchBanner(fixture.id, type)}
+            style={{
+              width: "100%",
+              padding: "11px",
+              background: "#b91c1c",
+              color: "white",
+              border: 0,
+              borderRadius: "6px",
+              fontWeight: "bold",
+              opacity: busy ? 0.6 : 1
+            }}
+          >
+            {busy ? "PLEASE WAIT..." : "🗑 DELETE THIS BANNER"}
+          </button>
+        )}
+
+        {busy && (
+          <p style={{ color: "#d4af37" }}>Uploading / processing...</p>
+        )}
+      </div>
     );
   }
 
@@ -969,6 +1161,8 @@ export default function AdminDashboard() {
             REFRESH FIXTURES
           </button>
 
+          {bannerMessage && <p style={{ color: "#4ade80" }}>{bannerMessage}</p>}
+          {bannerError && <p style={{ color: "#ff5555" }}>{bannerError}</p>}
           {loading && <p>Loading fixtures...</p>}
 
           {!loading && seasonFixtures.length === 0 && (
@@ -997,8 +1191,11 @@ export default function AdminDashboard() {
 
               <p>Status: {fixture.status}</p>
 
+              <BannerControls fixture={fixture} type="fixture" />
+
               <button onClick={() => editFixture(fixture)} style={{
                 padding: "10px 15px",
+                marginTop: "12px",
                 marginRight: "8px",
                 background: "#d4af37",
                 border: 0,
@@ -1124,6 +1321,9 @@ export default function AdminDashboard() {
             REFRESH RESULTS
           </button>
 
+          {bannerMessage && <p style={{ color: "#4ade80" }}>{bannerMessage}</p>}
+          {bannerError && <p style={{ color: "#ff5555" }}>{bannerError}</p>}
+
           {seasonFixtures.filter(f => f.status === "completed").length === 0 && !loading && (
             <p>No results entered in Season {selectedSeason}.</p>
           )}
@@ -1148,10 +1348,12 @@ export default function AdminDashboard() {
                 Result Status: {fixture.result_published ? "PUBLISHED" : "NOT PUBLISHED"}
               </p>
 
+              <BannerControls fixture={fixture} type="result" />
+
               <button onClick={() => publishMatchResult(fixture)} style={{
                 width: "100%",
                 padding: "12px",
-                marginTop: "8px",
+                marginTop: "12px",
                 background: fixture.result_published ? "#b91c1c" : "#15803d",
                 color: "white",
                 border: 0,
