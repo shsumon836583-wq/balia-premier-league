@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -7,6 +8,14 @@ export default function AdminLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  function handleBack() {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = "/";
+    }
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -52,6 +61,24 @@ export default function AdminLogin() {
         borderRadius: "15px",
         textAlign: "center"
       }}>
+        <button
+          type="button"
+          onClick={handleBack}
+          style={{
+            display: "block",
+            padding: "10px 18px",
+            marginBottom: "20px",
+            background: "linear-gradient(135deg, #d4af37, #f5df8b)",
+            color: "#080808",
+            border: 0,
+            borderRadius: "7px",
+            fontWeight: "bold",
+            cursor: "pointer"
+          }}
+        >
+          ← BACK
+        </button>
+
         <h1 style={{ color: "#d4af37" }}>👑 BPL ADMIN</h1>
         <p>Admin Login</p>
 
@@ -101,5 +128,6 @@ const buttonStyle = {
   color: "#080808",
   border: 0,
   borderRadius: "7px",
-  fontWeight: "bold"
+  fontWeight: "bold",
+  cursor: "pointer"
 };
