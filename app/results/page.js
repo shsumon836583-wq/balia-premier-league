@@ -1,8 +1,12 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function ResultsPage() {
+  const router = useRouter();
+
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -10,6 +14,14 @@ export default function ResultsPage() {
   const [seasonFilter, setSeasonFilter] = useState("all");
 
   const gold = "#d4af37";
+
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
 
   useEffect(() => {
     async function loadResults() {
@@ -64,16 +76,44 @@ export default function ResultsPage() {
     marginBottom: "15px"
   };
 
+  const backButtonStyle = {
+    background: gold,
+    color: "#080808",
+    border: "1px solid #f0d36b",
+    borderRadius: "7px",
+    padding: "11px 18px",
+    fontWeight: "900",
+    fontSize: "13px",
+    cursor: "pointer",
+    marginBottom: "12px"
+  };
+
   if (loading) {
     return (
       <main style={{
         minHeight: "100vh",
         background: "#080808",
         color: gold,
-        display: "grid",
-        placeItems: "center"
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        padding: "20px"
       }}>
-        Loading BPL Match Results...
+        <button
+          style={backButtonStyle}
+          onClick={handleBack}
+        >
+          ← BACK
+        </button>
+
+        <div style={{
+          width: "100%",
+          flex: 1,
+          display: "grid",
+          placeItems: "center"
+        }}>
+          Loading BPL Match Results...
+        </div>
       </main>
     );
   }
@@ -86,6 +126,13 @@ export default function ResultsPage() {
       fontFamily: "Arial, sans-serif",
       padding: "16px"
     }}>
+
+      <button
+        style={backButtonStyle}
+        onClick={handleBack}
+      >
+        ← BACK
+      </button>
 
       <header style={{
         textAlign: "center",
