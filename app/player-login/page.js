@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -10,6 +11,14 @@ export default function PlayerLogin() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -91,6 +100,24 @@ export default function PlayerLogin() {
         border: "1px solid #d4af37",
         borderRadius: "12px"
       }}>
+        <button
+          type="button"
+          onClick={handleBack}
+          style={{
+            background: "linear-gradient(90deg,#b88b20,#f3d36b)",
+            color: "#080808",
+            border: "none",
+            borderRadius: "7px",
+            padding: "11px 20px",
+            fontWeight: "bold",
+            fontSize: "13px",
+            cursor: "pointer",
+            marginBottom: "15px"
+          }}
+        >
+          ← BACK
+        </button>
+
         <h1 style={{
           color: "#d4af37",
           textAlign: "center"
