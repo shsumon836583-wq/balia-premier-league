@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 export default function PlayerDashboard() {
@@ -17,6 +17,10 @@ export default function PlayerDashboard() {
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const [avatarLoading, setAvatarLoading] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState("");
+  const fileInputRef = useRef(null);
 
   const gold = "#d4af37";
 
@@ -34,6 +38,7 @@ export default function PlayerDashboard() {
             router.replace("/player-login");
             return;
           }
+
           throw new Error(data.error || "Dashboard loading failed");
         }
 
@@ -77,6 +82,72 @@ export default function PlayerDashboard() {
     } catch (err) {
       setError(err.message || "Logout failed");
       setLogoutLoading(false);
+    }
+  }
+
+  async function handleAvatarUpload(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setAvatarMessage(
+        "শুধু JPG, PNG অথবা WEBP ছবি দেওয়া যাবে।"
+      );
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarMessage(
+        "ছবির সাইজ 2 MB-এর মধ্যে হতে হবে।"
+      );
+      event.target.value = "";
+      return;
+    }
+
+    setAvatarLoading(true);
+    setAvatarMessage("");
+
+    try {
+      const formData = new FormData();
+      formData.append("avatar", file);
+
+      const response = await fetch("/api/player-avatar", {
+        method: "POST",
+        body: formData
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.error || "Photo upload failed"
+        );
+      }
+
+      setPlayer((previous) => ({
+        ...previous,
+        avatar_url: result.avatar_url
+      }));
+
+      setAvatarMessage(
+        "✅ Profile picture updated successfully!"
+      );
+
+    } catch (err) {
+      setAvatarMessage(
+        err.message || "Photo upload failed"
+      );
+    } finally {
+      setAvatarLoading(false);
+      event.target.value = "";
     }
   }
 
@@ -141,11 +212,15 @@ export default function PlayerDashboard() {
     }
 
     if (section === "profile") {
-      document.getElementById("profile")?.scrollIntoView({ behavior: "smooth" });
+      document.getElementById("profile")?.scrollIntoView({
+        behavior: "smooth"
+      });
     }
 
     if (section === "fixtures") {
-      document.getElementById("fixtures")?.scrollIntoView({ behavior: "smooth" });
+      document.getElementById("fixtures")?.scrollIntoView({
+        behavior: "smooth"
+      });
     }
 
     if (section === "points") {
@@ -191,6 +266,7 @@ export default function PlayerDashboard() {
             }}>
               🏆 BPL
             </h2>
+
             <p style={{
               color: "#aaa",
               fontSize: "10px",
@@ -268,7 +344,12 @@ export default function PlayerDashboard() {
             >
               <span style={{ fontSize: "21px" }}>{icon}</span>
               {label}
-              <span style={{ marginLeft: "auto", color: gold }}>›</span>
+              <span style={{
+                marginLeft: "auto",
+                color: gold
+              }}>
+                ›
+              </span>
             </button>
           ))}
 
@@ -357,13 +438,94 @@ export default function PlayerDashboard() {
                   marginBottom: "15px",
                   textAlign: "center"
                 }}>
-                  <div style={{ fontSize: "42px" }}>⚽</div>
+
+                  {/* PROFILE PICTURE */}
+
+                  {player.avatar_url ? (
+                    <img
+                      src={player.avatar_url}
+                      alt="Player Profile"
+                      style={{
+                        width: "115px",
+                        height: "115px",
+                        borderRadius: "50%",
+                        objectFit: "cover",
+                        border: "3px solid #d4af37"
+                      }}
+                    />
+                  ) : (
+                    <div style={{
+                      width: "115px",
+                      height: "115px",
+                      borderRadius: "50%",
+                      background: "#302710",
+                      border: "3px solid #d4af37",
+                      display: "grid",
+                      placeItems: "center",
+                      margin: "auto",
+                      fontSize: "48px"
+                    }}>
+                      👤
+                    </div>
+                  )}
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleAvatarUpload}
+                    style={{ display: "none" }}
+                  />
+
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={avatarLoading}
+                    style={{
+                      display: "block",
+                      margin: "12px auto",
+                      padding: "11px 20px",
+                      background: gold,
+                      color: "#080808",
+                      border: "none",
+                      borderRadius: "8px",
+                      fontWeight: "bold",
+                      cursor: "pointer",
+                      opacity: avatarLoading ? 0.6 : 1
+                    }}
+                  >
+                    {avatarLoading
+                      ? "UPLOADING..."
+                      : player.avatar_url
+                        ? "📷 CHANGE PHOTO"
+                        : "📷 UPLOAD PHOTO"}
+                  </button>
+
+                  <p style={{
+                    color: "#999",
+                    fontSize: "11px",
+                    margin: "5px 0 12px"
+                  }}>
+                    JPG, PNG or WEBP • Maximum 2 MB
+                  </p>
+
+                  {avatarMessage && (
+                    <p style={{
+                      color: avatarMessage.startsWith("✅")
+                        ? "#4ade80"
+                        : "#ff7777",
+                      fontSize: "12px"
+                    }}>
+                      {avatarMessage}
+                    </p>
+                  )}
+
                   <h2 style={{
                     color: gold,
                     margin: "8px 0"
                   }}>
                     {player.player_name}
                   </h2>
+
                   <p style={{
                     color: "#aaa",
                     margin: "0"
@@ -385,9 +547,13 @@ export default function PlayerDashboard() {
                     padding: "12px 5px",
                     borderBottom: "1px solid #333"
                   }}>
-                    <span style={{ color: "#aaa", fontSize: "13px" }}>
+                    <span style={{
+                      color: "#aaa",
+                      fontSize: "13px"
+                    }}>
                       {label}
                     </span>
+
                     <b style={{
                       color: "white",
                       fontSize: "13px",
@@ -515,6 +681,7 @@ export default function PlayerDashboard() {
                               }}>
                                 {label}
                               </p>
+
                               <h2 style={{
                                 color: gold,
                                 margin: "7px 0"
@@ -565,7 +732,11 @@ export default function PlayerDashboard() {
                           background: "#292929"
                         }}>
                           {["POS","PLAYER","P","W","D","L","GD","PTS"].map(h => (
-                            <th key={h} style={{ padding: "12px 6px" }}>{h}</th>
+                            <th key={h} style={{
+                              padding: "12px 6px"
+                            }}>
+                              {h}
+                            </th>
                           ))}
                         </tr>
                       </thead>
@@ -584,7 +755,10 @@ export default function PlayerDashboard() {
                               borderBottom: "1px solid #333"
                             }}
                           >
-                            <td style={{ padding: "11px 5px" }}>{p.position}</td>
+                            <td style={{ padding: "11px 5px" }}>
+                              {p.position}
+                            </td>
+
                             <td style={{
                               padding: "11px 5px",
                               textAlign: "left",
@@ -593,8 +767,11 @@ export default function PlayerDashboard() {
                             }}>
                               {p.name}
                             </td>
+
                             {["P","W","D","L","GD","PTS"].map(key => (
-                              <td key={key} style={{ padding: "11px 5px" }}>
+                              <td key={key} style={{
+                                padding: "11px 5px"
+                              }}>
                                 {p[key]}
                               </td>
                             ))}
@@ -739,6 +916,7 @@ export default function PlayerDashboard() {
                 <h2 style={{ color: gold }}>
                   🏆 B A L I A  P R E M I E R  L E A G U E
                 </h2>
+
                 <p style={{
                   color: "#888",
                   fontSize: "11px"
