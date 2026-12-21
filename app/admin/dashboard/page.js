@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import SeasonAwardsPanel from "./SeasonAwardsPanel";
 
 const emptyForm = {
   season: "1",
@@ -177,6 +178,7 @@ export default function AdminDashboard() {
     ["fixtures-management", "FIXTURES MANAGEMENT"],
     ["match-results", "MATCH RESULTS"],
     ["points-table", "POINTS TABLE"],
+    ["season-awards", "🏆 SEASON AWARDS"],
     ["tournament-settings", "TOURNAMENT SETTINGS"],
     ["announcements", "ANNOUNCEMENTS"],
     ["payments", "PAYMENTS"]
@@ -1745,6 +1747,17 @@ export default function AdminDashboard() {
             P = Played | W = Win | D = Draw | L = Loss | GF = Goals For |
             GA = Goals Against | GD = Goal Difference | PTS = Points
           </p>
+        </section>
+      )}
+
+      {active === "season-awards" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <SeasonAwardsPanel />
         </section>
       )}
 
