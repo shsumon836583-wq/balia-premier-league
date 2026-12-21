@@ -26,7 +26,9 @@ export async function GET() {
         player2_score,
         match_time,
         status,
-        result_published
+        result_published,
+        fixture_banner_url,
+        result_banner_url
       `)
       .eq("status", "completed")
       .eq("result_published", true)
