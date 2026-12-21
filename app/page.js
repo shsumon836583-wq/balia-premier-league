@@ -10,6 +10,8 @@ export default function Home() {
     phone_number: "",
     team_name: "",
     efootball_user_id: "",
+    password: "",
+    confirm_password: "",
     payment_method: "",
     transaction_id: ""
   });
@@ -46,11 +48,12 @@ export default function Home() {
     setError("");
 
     try {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (form.password.length < 8) {
+        throw new Error("Password must be at least 8 characters");
+      }
 
-      if (!url || !key) {
-        throw new Error("Database configuration missing");
+      if (form.password !== form.confirm_password) {
+        throw new Error("Passwords do not match");
       }
 
       if (!form.payment_method) {
@@ -61,41 +64,31 @@ export default function Home() {
         throw new Error("Please enter your Transaction ID");
       }
 
-      const response = await fetch(
-        `${url}/rest/v1/players`,
-        {
-          method: "POST",
-          headers: {
-            apikey: key,
-            Authorization: `Bearer ${key}`,
-            "Content-Type": "application/json",
-            Prefer: "return=minimal"
-          },
-          body: JSON.stringify({
-            player_name: form.player_name.trim(),
-            district: form.district.trim(),
-            phone_number: form.phone_number.trim(),
-            team_name: form.team_name.trim(),
-            efootball_user_id: form.efootball_user_id.trim(),
-            payment_method: form.payment_method,
-            transaction_id: form.transaction_id.trim(),
-            payment_status: "pending",
-            entry_fee: 60,
-            status: "pending"
-          })
-        }
-      );
+      const response = await fetch("/api/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          player_name: form.player_name,
+          district: form.district,
+          phone_number: form.phone_number,
+          team_name: form.team_name,
+          efootball_user_id: form.efootball_user_id,
+          password: form.password,
+          payment_method: form.payment_method,
+          transaction_id: form.transaction_id
+        })
+      });
+
+      const data = await response.json();
 
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(
-          data.message || data.details || data.hint ||
-          "Registration failed"
-        );
+        throw new Error(data.error || "Registration failed");
       }
 
       setMessage(
-        "Registration submitted! Your payment is waiting for admin verification."
+        "Registration successful! Your payment and registration are waiting for Admin approval."
       );
 
       setForm({
@@ -104,6 +97,8 @@ export default function Home() {
         phone_number: "",
         team_name: "",
         efootball_user_id: "",
+        password: "",
+        confirm_password: "",
         payment_method: "",
         transaction_id: ""
       });
@@ -201,7 +196,7 @@ export default function Home() {
 
       </section>
 
-      {/* REGISTRATION */}
+      {/* REGISTRATION + PAYMENT */}
 
       <section style={{
         maxWidth: "500px",
@@ -276,6 +271,36 @@ export default function Home() {
             value={form.efootball_user_id}
             onChange={handleChange}
             placeholder="Enter your eFootball User ID"
+            required
+          />
+
+          {/* PASSWORD */}
+
+          <h3 style={{ color: "#d4af37" }}>
+            🔐 CREATE LOGIN PASSWORD
+          </h3>
+
+          <label>Password</label>
+          <input
+            style={inputStyle}
+            type="password"
+            name="password"
+            value={form.password}
+            onChange={handleChange}
+            placeholder="Minimum 8 characters"
+            minLength={8}
+            required
+          />
+
+          <label>Confirm Password</label>
+          <input
+            style={inputStyle}
+            type="password"
+            name="confirm_password"
+            value={form.confirm_password}
+            onChange={handleChange}
+            placeholder="Enter password again"
+            minLength={8}
             required
           />
 
