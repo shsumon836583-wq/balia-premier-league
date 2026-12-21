@@ -2,14 +2,25 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function FixturesPage() {
+  const router = useRouter();
+
   const [fixtures, setFixtures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [season, setSeason] = useState("all");
   const [group, setGroup] = useState("all");
   const [search, setSearch] = useState("");
+
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
 
   useEffect(() => {
     async function loadFixtures() {
@@ -95,7 +106,7 @@ export default function FixturesPage() {
         <div style={styles.players}>
           <div>
             <strong>{match.player1_name}</strong>
-            <small>{match.player1_district || ""}</small>
+            <small style={styles.district}>{match.player1_district || ""}</small>
           </div>
 
           <div style={styles.score}>
@@ -106,7 +117,7 @@ export default function FixturesPage() {
 
           <div>
             <strong>{match.player2_name}</strong>
-            <small>{match.player2_district || ""}</small>
+            <small style={styles.district}>{match.player2_district || ""}</small>
           </div>
         </div>
 
@@ -134,6 +145,9 @@ export default function FixturesPage() {
   if (loading) {
     return (
       <main style={styles.page}>
+        <button style={styles.backButton} onClick={handleBack}>
+          ← BACK
+        </button>
         <h1 style={styles.heading}>⚽ BPL FIXTURES</h1>
         <p style={styles.center}>Loading Matches...</p>
       </main>
@@ -143,6 +157,9 @@ export default function FixturesPage() {
   if (error) {
     return (
       <main style={styles.page}>
+        <button style={styles.backButton} onClick={handleBack}>
+          ← BACK
+        </button>
         <h1 style={styles.heading}>⚽ BPL FIXTURES</h1>
         <p style={styles.error}>{error}</p>
         <button
@@ -157,6 +174,10 @@ export default function FixturesPage() {
 
   return (
     <main style={styles.page}>
+      <button style={styles.backButton} onClick={handleBack}>
+        ← BACK
+      </button>
+
       <header style={styles.header}>
         <div style={{ fontSize: 40 }}>👑</div>
         <h1 style={styles.heading}>BPL FIXTURES</h1>
@@ -263,6 +284,17 @@ const styles = {
     maxWidth: "950px",
     margin: "auto",
     fontFamily: "Arial, sans-serif"
+  },
+  backButton: {
+    background: "#d4af37",
+    color: "#080808",
+    border: "1px solid #f0d36b",
+    borderRadius: "7px",
+    padding: "11px 18px",
+    fontWeight: "900",
+    fontSize: "13px",
+    cursor: "pointer",
+    marginBottom: "12px"
   },
   header: {
     textAlign: "center",
@@ -383,6 +415,11 @@ const styles = {
     gap: "8px",
     alignItems: "center",
     textAlign: "center"
+  },
+  district: {
+    display: "block",
+    color: "#aaa",
+    marginTop: "5px"
   },
   score: {
     color: "#e4c15a",
