@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -95,6 +96,15 @@ export default function AdminDashboard() {
   const seasonFixtures = fixtures.filter(
     fixture => Number(fixture.season || 1) === Number(selectedSeason)
   );
+
+  // BACK BUTTON
+  function handleBack() {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = "/admin";
+    }
+  }
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -843,6 +853,25 @@ export default function AdminDashboard() {
       padding: "20px",
       fontFamily: "Arial"
     }}>
+
+      {/* BACK BUTTON */}
+      <button
+        type="button"
+        onClick={handleBack}
+        style={{
+          display: "block",
+          margin: "0 auto 15px",
+          padding: "12px 25px",
+          background: "linear-gradient(135deg, #d4af37, #f5df8b)",
+          color: "#080808",
+          border: 0,
+          borderRadius: "7px",
+          fontWeight: "bold",
+          cursor: "pointer"
+        }}
+      >
+        ← BACK
+      </button>
 
       <button
         onClick={handleLogout}
