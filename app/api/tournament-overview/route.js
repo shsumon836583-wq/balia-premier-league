@@ -25,7 +25,9 @@ export async function GET() {
           player2_score,
           match_time,
           status,
-          result_published
+          result_published,
+          fixture_banner_url,
+          result_banner_url
         `)
         .order("season", { ascending: false })
         .order("match_day", { ascending: true }),
@@ -51,18 +53,18 @@ export async function GET() {
     const fixtures = fixturesResult.data || [];
 
     const completedMatches = fixtures.filter(
-      (match) =>
+      match =>
         match.status === "completed" &&
         match.result_published === true
     );
 
     const upcomingMatches = fixtures.filter(
-      (match) => match.status !== "completed"
+      match => match.status !== "completed"
     );
 
     const seasons = [
       ...new Set(
-        fixtures.map((match) => Number(match.season))
+        fixtures.map(match => Number(match.season))
       )
     ]
       .filter(Number.isFinite)
@@ -70,7 +72,7 @@ export async function GET() {
 
     const groups = [
       ...new Set(
-        fixtures.map((match) => match.group_name).filter(Boolean)
+        fixtures.map(match => match.group_name).filter(Boolean)
       )
     ].sort();
 
