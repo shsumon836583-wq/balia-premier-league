@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -24,7 +25,7 @@ export default function FixturesPage() {
         }
 
         setFixtures(result.fixtures || []);
-      } catch (err) {
+      } catch {
         setError("ম্যাচের তথ্য লোড করা যাচ্ছে না।");
       } finally {
         setLoading(false);
@@ -78,6 +79,19 @@ export default function FixturesPage() {
           <span>MATCH {match.match_no}</span>
         </div>
 
+        {match.fixture_banner_url && (
+          <div style={styles.bannerWrap}>
+            <img
+              src={match.fixture_banner_url}
+              alt={`Match ${match.match_no} fixture banner`}
+              style={styles.banner}
+            />
+            <div style={styles.bannerLabel}>
+              OFFICIAL FIXTURE BANNER
+            </div>
+          </div>
+        )}
+
         <div style={styles.players}>
           <div>
             <strong>{match.player1_name}</strong>
@@ -99,7 +113,13 @@ export default function FixturesPage() {
         <div style={styles.bottom}>
           <span>🕒 {match.match_time || "Time not announced"}</span>
 
-          <span style={isPublished ? styles.completed : isCompleted ? styles.waiting : styles.upcoming}>
+          <span style={
+            isPublished
+              ? styles.completed
+              : isCompleted
+              ? styles.waiting
+              : styles.upcoming
+          }>
             {isPublished
               ? "RESULT PUBLISHED"
               : isCompleted
@@ -125,7 +145,10 @@ export default function FixturesPage() {
       <main style={styles.page}>
         <h1 style={styles.heading}>⚽ BPL FIXTURES</h1>
         <p style={styles.error}>{error}</p>
-        <button style={styles.button} onClick={() => window.location.reload()}>
+        <button
+          style={styles.button}
+          onClick={() => window.location.reload()}
+        >
           TRY AGAIN
         </button>
       </main>
@@ -273,16 +296,6 @@ const styles = {
     border: "1px solid #5a4820",
     borderRadius: "9px",
     padding: "15px 4px",
-    textAlign: "center"
-  },
-  statValue: {
-    color: "#d4af37"
-  },
-  stat: {
-    background: "#191919",
-    border: "1px solid #5a4820",
-    borderRadius: "9px",
-    padding: "15px 4px",
     textAlign: "center",
     display: "flex",
     flexDirection: "column",
@@ -332,7 +345,8 @@ const styles = {
     border: "1px solid #443819",
     borderRadius: "10px",
     padding: "13px",
-    marginBottom: "12px"
+    marginBottom: "12px",
+    overflow: "hidden"
   },
   top: {
     display: "flex",
@@ -342,6 +356,26 @@ const styles = {
     color: "#c5a34b",
     fontSize: "10px",
     marginBottom: "17px"
+  },
+  bannerWrap: {
+    marginBottom: "16px"
+  },
+  banner: {
+    width: "100%",
+    height: "auto",
+    maxHeight: "450px",
+    objectFit: "contain",
+    display: "block",
+    borderRadius: "8px",
+    background: "#080808"
+  },
+  bannerLabel: {
+    color: "#d4af37",
+    textAlign: "center",
+    fontSize: "10px",
+    fontWeight: "bold",
+    letterSpacing: "2px",
+    marginTop: "8px"
   },
   players: {
     display: "grid",
