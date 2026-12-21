@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useRef } from "react";
@@ -58,6 +57,15 @@ export default function PlayerDashboard() {
 
     loadDashboard();
   }, [router]);
+
+  // BACK BUTTON FUNCTION
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
 
   async function handleLogout() {
     if (logoutLoading) return;
@@ -256,7 +264,8 @@ export default function PlayerDashboard() {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          gap: "10px"
+          gap: "8px",
+          flexWrap: "wrap"
         }}>
           <div>
             <h2 style={{
@@ -276,13 +285,31 @@ export default function PlayerDashboard() {
             </p>
           </div>
 
+          {/* BACK BUTTON */}
+
+          <button
+            onClick={handleBack}
+            style={{
+              background: "#211b0e",
+              color: gold,
+              border: "1px solid #d4af37",
+              padding: "12px 15px",
+              borderRadius: "8px",
+              fontWeight: "bold",
+              fontSize: "13px",
+              cursor: "pointer"
+            }}
+          >
+            ← BACK
+          </button>
+
           <button
             onClick={() => setMenuOpen(!menuOpen)}
             style={{
               background: gold,
               color: "black",
               border: "none",
-              padding: "12px 22px",
+              padding: "12px 18px",
               borderRadius: "8px",
               fontWeight: "bold",
               fontSize: "14px",
