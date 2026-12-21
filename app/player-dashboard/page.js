@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -31,7 +30,9 @@ export default function PlayerDashboard() {
             return;
           }
 
-          throw new Error(data.error || "Dashboard loading failed");
+          throw new Error(
+            data.error || "Dashboard loading failed"
+          );
         }
 
         setPlayer(data.player);
@@ -116,8 +117,12 @@ export default function PlayerDashboard() {
 
       {player && (
         <>
+          {/* PLAYER PROFILE */}
+
           <section style={cardStyle}>
-            <h2 style={{ color: gold }}>👤 MY PROFILE</h2>
+            <h2 style={{ color: gold }}>
+              👤 MY PROFILE
+            </h2>
 
             <p><b>Name:</b> {player.player_name}</p>
             <p><b>District:</b> {player.district}</p>
@@ -133,6 +138,8 @@ export default function PlayerDashboard() {
               Payment: APPROVED
             </p>
           </section>
+
+          {/* GROUP PERFORMANCE */}
 
           <section style={cardStyle}>
             <h2 style={{ color: gold }}>
@@ -221,8 +228,8 @@ export default function PlayerDashboard() {
                   </>
                 ) : (
                   <p style={{ color: "#aaa" }}>
-                    এখনো কোনো প্রকাশিত ফলাফল নেই। ম্যাচের ফলাফল প্রকাশ হলে
-                    তোমার Points ও Position এখানে দেখা যাবে।
+                    এখনো কোনো প্রকাশিত ফলাফল নেই।
+                    ম্যাচের ফলাফল প্রকাশ হলে Points ও Position দেখা যাবে।
                   </p>
                 )}
               </>
@@ -233,13 +240,18 @@ export default function PlayerDashboard() {
             )}
           </section>
 
+          {/* COMPLETE GROUP POINTS TABLE */}
+
           <section style={cardStyle}>
             <h2 style={{ color: gold }}>
               📊 GROUP POINTS TABLE
             </h2>
 
             {standings.length > 0 ? (
-              <div style={{ overflowX: "auto" }}>
+              <div style={{
+                width: "100%",
+                overflowX: "auto"
+              }}>
                 <table style={{
                   width: "100%",
                   minWidth: "540px",
@@ -253,8 +265,14 @@ export default function PlayerDashboard() {
                       background: "#292929"
                     }}>
                       {[
-                        "POS", "PLAYER", "P", "W",
-                        "D", "L", "GD", "PTS"
+                        "POS",
+                        "PLAYER",
+                        "P",
+                        "W",
+                        "D",
+                        "L",
+                        "GD",
+                        "PTS"
                       ].map((h) => (
                         <th key={h} style={{
                           padding: "10px 6px"
@@ -293,7 +311,12 @@ export default function PlayerDashboard() {
                         </td>
 
                         {[
-                          "P", "W", "D", "L", "GD", "PTS"
+                          "P",
+                          "W",
+                          "D",
+                          "L",
+                          "GD",
+                          "PTS"
                         ].map((key) => (
                           <td key={key} style={{
                             padding: "10px 5px"
@@ -321,7 +344,7 @@ export default function PlayerDashboard() {
             </p>
 
             <button
-              onClick={() => router.push("/points")}
+              onClick={() => router.push("/points-table")}
               style={{
                 width: "100%",
                 padding: "13px",
@@ -331,12 +354,15 @@ export default function PlayerDashboard() {
                 border: "none",
                 borderRadius: "7px",
                 fontWeight: "bold",
-                fontSize: "15px"
+                fontSize: "15px",
+                cursor: "pointer"
               }}
             >
               VIEW FULL POINTS TABLE
             </button>
           </section>
+
+          {/* MATCH FIXTURES */}
 
           <section style={cardStyle}>
             <h2 style={{ color: gold }}>
