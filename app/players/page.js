@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -43,20 +44,60 @@ export default function PlayersPage() {
     );
   });
 
+  function PlayerAvatar({ player, size = 65 }) {
+    return (
+      <div style={{
+        width: size,
+        height: size,
+        minWidth: size,
+        borderRadius: "50%",
+        overflow: "hidden",
+        background: "#302710",
+        border: "2px solid #d4af37",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: size * 0.45
+      }}>
+        {player.avatar_url ? (
+          <img
+            src={player.avatar_url}
+            alt={player.player_name}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover"
+            }}
+          />
+        ) : (
+          "👤"
+        )}
+      </div>
+    );
+  }
+
   function PlayerCard({ player }) {
     return (
       <div style={styles.playerCard}>
         <div style={styles.playerHeader}>
-          <div style={styles.avatar}>👤</div>
+          <PlayerAvatar player={player} size={65} />
 
-          <div style={{ flex: 1 }}>
-            <h3 style={styles.playerName}>{player.player_name}</h3>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h3 style={styles.playerName}>
+              {player.player_name}
+            </h3>
+
             <p style={styles.playerInfo}>
               📍 {player.district || "District not available"}
             </p>
+
             <p style={styles.playerInfo}>
               ⚽ {player.team_name || "Team not available"}
             </p>
+
+            <span style={styles.approvedBadge}>
+              ✓ APPROVED
+            </span>
           </div>
         </div>
 
@@ -67,17 +108,23 @@ export default function PlayersPage() {
           </div>
 
           <div>
-            <strong style={{ color: "#42d982" }}>{player.wins}</strong>
+            <strong style={{ color: "#42d982" }}>
+              {player.wins}
+            </strong>
             <span>WIN</span>
           </div>
 
           <div>
-            <strong style={{ color: "#ff6969" }}>{player.losses}</strong>
+            <strong style={{ color: "#ff6969" }}>
+              {player.losses}
+            </strong>
             <span>LOSS</span>
           </div>
 
           <div>
-            <strong style={{ color: "#e4c15a" }}>{player.draws}</strong>
+            <strong style={{ color: "#e4c15a" }}>
+              {player.draws}
+            </strong>
             <span>DRAW</span>
           </div>
         </div>
@@ -95,7 +142,7 @@ export default function PlayersPage() {
           style={styles.profileButton}
           onClick={() => setSelectedPlayer(player)}
         >
-          VIEW PLAYER PROFILE
+          VIEW PLAYER PROFILE →
         </button>
       </div>
     );
@@ -105,13 +152,23 @@ export default function PlayersPage() {
     <main style={styles.page}>
       <header style={styles.header}>
         <div style={{ fontSize: 42 }}>👑</div>
+
         <h1 style={styles.heading}>BPL PLAYERS</h1>
-        <h2 style={styles.subtitle}>BALIA PREMIER LEAGUE</h2>
-        <p style={styles.tagline}>OFFICIAL PLAYER DIRECTORY</p>
+
+        <h2 style={styles.subtitle}>
+          BALIA PREMIER LEAGUE
+        </h2>
+
+        <p style={styles.tagline}>
+          OFFICIAL PLAYER DIRECTORY
+        </p>
       </header>
 
       <div style={styles.totalCard}>
-        <strong>{players.length}</strong>
+        <strong style={styles.totalNumber}>
+          {players.length}
+        </strong>
+
         <span>REGISTERED APPROVED PLAYERS</span>
       </div>
 
@@ -123,11 +180,15 @@ export default function PlayersPage() {
       />
 
       {loading ? (
-        <p style={styles.message}>Loading Players...</p>
+        <p style={styles.message}>
+          Loading Players...
+        </p>
       ) : error ? (
         <p style={styles.error}>{error}</p>
       ) : filteredPlayers.length === 0 ? (
-        <p style={styles.message}>No players found.</p>
+        <p style={styles.message}>
+          No players found.
+        </p>
       ) : (
         <section>
           <h2 style={styles.sectionTitle}>
@@ -136,7 +197,10 @@ export default function PlayersPage() {
 
           <div style={styles.grid}>
             {filteredPlayers.map((player) => (
-              <PlayerCard key={player.id} player={player} />
+              <PlayerCard
+                key={player.id}
+                player={player}
+              />
             ))}
           </div>
         </section>
@@ -158,11 +222,29 @@ export default function PlayersPage() {
               ✕
             </button>
 
-            <div style={{ fontSize: 45, textAlign: "center" }}>👤</div>
+            <div style={{
+              display: "flex",
+              justifyContent: "center",
+              marginTop: "15px"
+            }}>
+              <PlayerAvatar
+                player={selectedPlayer}
+                size={115}
+              />
+            </div>
 
             <h2 style={styles.modalName}>
               {selectedPlayer.player_name}
             </h2>
+
+            <div style={{
+              textAlign: "center",
+              marginBottom: "15px"
+            }}>
+              <span style={styles.approvedBadge}>
+                ✓ APPROVED PLAYER
+              </span>
+            </div>
 
             <p style={styles.modalInfo}>
               📍 {selectedPlayer.district}
@@ -194,13 +276,21 @@ export default function PlayersPage() {
               </div>
             </div>
 
-            <h3 style={styles.historyTitle}>🏆 MATCH HISTORY</h3>
+            <h3 style={styles.historyTitle}>
+              🏆 MATCH HISTORY
+            </h3>
 
-            {selectedPlayer.matches.length === 0 ? (
-              <p style={styles.message}>No published matches yet.</p>
+            {!selectedPlayer.matches ||
+            selectedPlayer.matches.length === 0 ? (
+              <p style={styles.message}>
+                No published matches yet.
+              </p>
             ) : (
               selectedPlayer.matches.map((match) => (
-                <div key={match.id} style={styles.historyCard}>
+                <div
+                  key={match.id}
+                  style={styles.historyCard}
+                >
                   <small>
                     SEASON {match.season} · GROUP {match.group_name}
                   </small>
@@ -225,6 +315,7 @@ export default function PlayersPage() {
 
       <footer style={styles.footer}>
         👑 BALIA PREMIER LEAGUE
+
         <p>OFFICIAL eFOOTBALL PLAYER DIRECTORY</p>
       </footer>
     </main>
@@ -241,27 +332,32 @@ const styles = {
     margin: "auto",
     fontFamily: "Arial, sans-serif"
   },
+
   header: {
     textAlign: "center",
     padding: "20px 5px",
     borderBottom: "1px solid #80651e",
     marginBottom: "22px"
   },
+
   heading: {
     color: "#d4af37",
     fontSize: "30px",
     fontWeight: "900",
     margin: "8px"
   },
+
   subtitle: {
     fontSize: "16px",
     letterSpacing: "3px"
   },
+
   tagline: {
     color: "#c6a54a",
     fontSize: "11px",
     letterSpacing: "2px"
   },
+
   totalCard: {
     background: "#191919",
     border: "1px solid #80651e",
@@ -273,10 +369,12 @@ const styles = {
     gap: "7px",
     marginBottom: "15px"
   },
+
   totalNumber: {
     color: "#d4af37",
     fontSize: "30px"
   },
+
   search: {
     width: "100%",
     boxSizing: "border-box",
@@ -288,47 +386,58 @@ const styles = {
     marginBottom: "22px",
     fontSize: "14px"
   },
+
   sectionTitle: {
     color: "#d4af37",
     fontSize: "17px",
     marginBottom: "15px"
   },
+
   grid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
     gap: "14px"
   },
+
   playerCard: {
-    background: "#171717",
-    border: "1px solid #51421e",
+    background: "linear-gradient(145deg,#202020,#111)",
+    border: "1px solid #80651e",
     borderRadius: "12px",
-    padding: "15px"
+    padding: "15px",
+    boxShadow: "0 5px 15px #0008"
   },
+
   playerHeader: {
     display: "flex",
     alignItems: "center",
     gap: "12px"
   },
-  avatar: {
-    width: "48px",
-    height: "48px",
-    background: "#302710",
-    borderRadius: "50%",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "25px"
-  },
+
   playerName: {
     color: "#e4c15a",
     fontSize: "18px",
-    margin: "0 0 6px"
+    margin: "0 0 6px",
+    overflowWrap: "anywhere"
   },
+
   playerInfo: {
     color: "#aaa",
     fontSize: "12px",
     margin: "4px 0"
   },
+
+  approvedBadge: {
+    display: "inline-block",
+    background: "#10351f",
+    color: "#42d982",
+    border: "1px solid #267a45",
+    borderRadius: "20px",
+    padding: "5px 10px",
+    fontSize: "10px",
+    fontWeight: "bold",
+    marginTop: "5px"
+  },
+
   stats: {
     display: "grid",
     gridTemplateColumns: "repeat(4, 1fr)",
@@ -339,16 +448,7 @@ const styles = {
     marginTop: "15px",
     textAlign: "center"
   },
-  statsValue: {
-    color: "#e4c15a"
-  },
-  statsLabel: {
-    color: "#999"
-  },
-  statsItem: {
-    display: "flex",
-    flexDirection: "column"
-  },
+
   goals: {
     display: "flex",
     justifyContent: "space-between",
@@ -358,16 +458,18 @@ const styles = {
     fontSize: "10px",
     margin: "13px 0"
   },
+
   profileButton: {
     width: "100%",
     padding: "12px",
-    background: "#d4af37",
+    background: "linear-gradient(90deg,#b88b20,#f3d36b)",
     color: "#080808",
     border: "none",
     borderRadius: "7px",
     fontWeight: "bold",
     cursor: "pointer"
   },
+
   overlay: {
     position: "fixed",
     inset: 0,
@@ -378,6 +480,7 @@ const styles = {
     justifyContent: "center",
     padding: "12px"
   },
+
   modal: {
     background: "#171717",
     border: "1px solid #d4af37",
@@ -389,6 +492,7 @@ const styles = {
     overflowY: "auto",
     position: "relative"
   },
+
   closeButton: {
     position: "absolute",
     right: "12px",
@@ -397,17 +501,21 @@ const styles = {
     color: "#fff",
     border: "none",
     borderRadius: "5px",
-    padding: "7px 10px"
+    padding: "7px 10px",
+    cursor: "pointer"
   },
+
   modalName: {
     textAlign: "center",
     color: "#e4c15a"
   },
+
   modalInfo: {
     textAlign: "center",
     color: "#aaa",
     fontSize: "13px"
   },
+
   profileStats: {
     display: "grid",
     gridTemplateColumns: "repeat(4, 1fr)",
@@ -415,10 +523,12 @@ const styles = {
     textAlign: "center",
     margin: "20px 0"
   },
+
   historyTitle: {
     color: "#d4af37",
     fontSize: "15px"
   },
+
   historyCard: {
     background: "#0d0d0d",
     padding: "12px",
@@ -427,15 +537,18 @@ const styles = {
     fontSize: "12px",
     overflowWrap: "anywhere"
   },
+
   message: {
     color: "#aaa",
     textAlign: "center",
     padding: "20px"
   },
+
   error: {
     color: "#ff7777",
     textAlign: "center"
   },
+
   footer: {
     textAlign: "center",
     color: "#d4af37",
