@@ -71,6 +71,7 @@ export default function AdminDashboard() {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   const items = [
     ["player-approval", "PLAYER APPROVAL"],
@@ -186,6 +187,44 @@ export default function AdminDashboard() {
       await loadPlayers();
     } catch (err) {
       setError(err.message || "Payment update failed");
+    }
+  }
+
+  // DELETE APPROVED PLAYER
+  async function deletePlayer(id, playerName) {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete ${playerName}?\n\nThis will remove the player's registration and payment details.`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(id);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/players", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ id })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Player delete failed");
+      }
+
+      setMessage(`${playerName} deleted successfully!`);
+
+      await loadPlayers();
+
+    } catch (err) {
+      setError(err.message || "Player delete failed");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -737,9 +776,36 @@ export default function AdminDashboard() {
               )}
 
               {player.status === "approved" && (
-                <p style={{ color: "#4ade80", fontWeight: "bold" }}>
-                  ✓ APPROVED
-                </p>
+                <>
+                  <p style={{ color: "#4ade80", fontWeight: "bold" }}>
+                    ✓ APPROVED
+                  </p>
+
+                  {active === "approved-players" && (
+                    <button
+                      onClick={() => deletePlayer(player.id, player.player_name)}
+                      disabled={deletingId === player.id}
+                      style={{
+                        width: "100%",
+                        padding: "13px",
+                        marginTop: "12px",
+                        background: "#b91c1c",
+                        color: "white",
+                        border: 0,
+                        borderRadius: "7px",
+                        fontWeight: "bold",
+                        cursor: deletingId === player.id
+                          ? "not-allowed"
+                          : "pointer",
+                        opacity: deletingId === player.id ? 0.6 : 1
+                      }}
+                    >
+                      {deletingId === player.id
+                        ? "DELETING..."
+                        : "🗑 DELETE PLAYER"}
+                    </button>
+                  )}
+                </>
               )}
 
               {player.status === "rejected" && (
