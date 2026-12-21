@@ -2,13 +2,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function PlayersPage() {
+  const router = useRouter();
+
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState(null);
+
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
 
   useEffect(() => {
     async function loadPlayers() {
@@ -150,6 +161,13 @@ export default function PlayersPage() {
 
   return (
     <main style={styles.page}>
+      <button
+        onClick={handleBack}
+        style={styles.backButton}
+      >
+        ← BACK
+      </button>
+
       <header style={styles.header}>
         <div style={{ fontSize: 42 }}>👑</div>
 
@@ -331,6 +349,18 @@ const styles = {
     maxWidth: "1000px",
     margin: "auto",
     fontFamily: "Arial, sans-serif"
+  },
+
+  backButton: {
+    background: "linear-gradient(90deg,#b88b20,#f3d36b)",
+    color: "#080808",
+    border: "none",
+    borderRadius: "7px",
+    padding: "11px 20px",
+    fontWeight: "bold",
+    fontSize: "13px",
+    cursor: "pointer",
+    marginBottom: "15px"
   },
 
   header: {
