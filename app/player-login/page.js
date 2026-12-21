@@ -1,0 +1,174 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+export default function PlayerLogin() {
+  const router = useRouter();
+
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleLogin(e) {
+    e.preventDefault();
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/player-login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          phone_number: phone,
+          password
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Login failed");
+      }
+
+      router.push("/player-dashboard");
+
+    } catch (err) {
+      setError(err.message || "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const inputStyle = {
+    width: "100%",
+    padding: "14px",
+    marginTop: "8px",
+    marginBottom: "18px",
+    background: "#171717",
+    color: "white",
+    border: "1px solid #80651e",
+    borderRadius: "7px",
+    boxSizing: "border-box",
+    fontSize: "15px"
+  };
+
+  return (
+    <main style={{
+      minHeight: "100vh",
+      background: "#080808",
+      color: "white",
+      fontFamily: "Arial, sans-serif",
+      padding: "20px",
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center"
+    }}>
+
+      <section style={{
+        width: "100%",
+        maxWidth: "420px",
+        padding: "25px",
+        background: "#101010",
+        border: "1px solid #d4af37",
+        borderRadius: "12px"
+      }}>
+
+        <h1 style={{
+          color: "#d4af37",
+          textAlign: "center"
+        }}>
+          🏆 BPL PLAYER LOGIN
+        </h1>
+
+        <p style={{
+          color: "#aaa",
+          textAlign: "center"
+        }}>
+          Balia Premier League Season 3
+        </p>
+
+        <form onSubmit={handleLogin}>
+
+          <label>Phone Number</label>
+
+          <input
+            style={inputStyle}
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Enter your registered phone number"
+            required
+          />
+
+          <label>Password</label>
+
+          <input
+            style={inputStyle}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter your password"
+            required
+          />
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              width: "100%",
+              padding: "15px",
+              background: "#d4af37",
+              color: "black",
+              border: "none",
+              borderRadius: "7px",
+              fontSize: "16px",
+              fontWeight: "bold",
+              cursor: "pointer"
+            }}
+          >
+            {loading ? "LOGGING IN..." : "LOGIN"}
+          </button>
+
+        </form>
+
+        {error && (
+          <p style={{
+            color: "#ff5555",
+            textAlign: "center",
+            marginTop: "18px"
+          }}>
+            {error}
+          </p>
+        )}
+
+        <p style={{
+          textAlign: "center",
+          color: "#aaa",
+          fontSize: "13px",
+          marginTop: "20px"
+        }}>
+          Registration and payment approval required before login.
+        </p>
+
+        <p style={{
+          textAlign: "center",
+          marginTop: "15px"
+        }}>
+          <a
+            href="/"
+            style={{ color: "#d4af37" }}
+          >
+            ← Back to Registration
+          </a>
+        </p>
+
+      </section>
+
+    </main>
+  );
+}
