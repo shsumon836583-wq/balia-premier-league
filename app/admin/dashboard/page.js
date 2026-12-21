@@ -22,11 +22,7 @@ const emptyResult = {
 };
 
 const groups = ["A", "B", "C", "D", "E", "F", "G", "H"];
-
-// Fixture seasons আগের মতোই রাখা হয়েছে
 const seasons = [1, 2, 3];
-
-// Approved Players-এর জন্য শুধু এই তিনটি Season
 const playerSeasons = [3, 4, 5];
 
 const inputStyle = {
@@ -58,6 +54,91 @@ const goldButton = {
   fontWeight: "bold"
 };
 
+// PLAYER AUTOCOMPLETE
+function PlayerAutocomplete({
+  label,
+  value,
+  players,
+  onChange,
+  onSelect,
+  placeholder
+}) {
+  const [open, setOpen] = useState(false);
+
+  const filtered = players.filter(player =>
+    (player.player_name || "")
+      .toLowerCase()
+      .includes((value || "").toLowerCase())
+  );
+
+  return (
+    <div style={{ position: "relative" }}>
+      <label style={{ color: "white" }}>{label}</label>
+
+      <input
+        style={inputStyle}
+        value={value}
+        placeholder={placeholder}
+        autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onChange={e => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
+        onBlur={() => setTimeout(() => setOpen(false), 180)}
+      />
+
+      {open && value.trim() && (
+        <div style={{
+          position: "absolute",
+          top: "76px",
+          left: 0,
+          right: 0,
+          zIndex: 1000,
+          background: "#222",
+          border: "1px solid #d4af37",
+          borderRadius: "7px",
+          maxHeight: "220px",
+          overflowY: "auto"
+        }}>
+          {filtered.length === 0 ? (
+            <p style={{ padding: "10px", color: "#aaa" }}>
+              No approved player found
+            </p>
+          ) : filtered.map(player => (
+            <button
+              key={player.id}
+              type="button"
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                onSelect(player);
+                setOpen(false);
+              }}
+              style={{
+                display: "block",
+                width: "100%",
+                padding: "12px",
+                textAlign: "left",
+                background: "#222",
+                color: "white",
+                border: "none",
+                borderBottom: "1px solid #555",
+                cursor: "pointer"
+              }}
+            >
+              <strong>{player.player_name}</strong>
+              <br />
+              <small style={{ color: "#d4af37" }}>
+                District: {player.district || "N/A"} | Team: {player.team_name || "N/A"}
+              </small>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const [active, setActive] = useState("dashboard");
   const [players, setPlayers] = useState([]);
@@ -66,7 +147,6 @@ export default function AdminDashboard() {
   const [selectedSeason, setSelectedSeason] = useState("1");
   const [selectedGroup, setSelectedGroup] = useState("A");
 
-  // Approved Players season tab
   const [approvedSeason, setApprovedSeason] = useState(3);
   const [changingSeasonId, setChangingSeasonId] = useState(null);
 
@@ -76,6 +156,9 @@ export default function AdminDashboard() {
 
   const [fixtureForm, setFixtureForm] = useState(emptyForm);
   const [resultForm, setResultForm] = useState(emptyResult);
+
+  const [resultPlayer1, setResultPlayer1] = useState("");
+  const [resultPlayer2, setResultPlayer2] = useState("");
 
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -105,6 +188,26 @@ export default function AdminDashboard() {
     fixture => Number(fixture.season || 1) === Number(selectedSeason)
   );
 
+  const approvedPlayers = players.filter(
+    player =>
+      player.status === "approved" &&
+      player.payment_status === "approved"
+  );
+
+  const pendingPlayers = players.filter(
+    player => player.status === "pending"
+  );
+
+  const rejectedPlayers = players.filter(
+    player => player.status === "rejected"
+  );
+
+  const approvedPlayersForSeason = players.filter(
+    player =>
+      player.status === "approved" &&
+      Number(player.season || 3) === approvedSeason
+  );
+
   function handleBack() {
     if (window.history.length > 1) {
       window.history.back();
@@ -115,7 +218,6 @@ export default function AdminDashboard() {
 
   async function handleLogout() {
     if (loggingOut) return;
-
     setLoggingOut(true);
 
     try {
@@ -125,7 +227,6 @@ export default function AdminDashboard() {
       });
 
       if (!response.ok) throw new Error("Logout failed");
-
       window.location.replace("/admin");
     } catch {
       setLoggingOut(false);
@@ -143,7 +244,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Players load failed");
       }
@@ -168,7 +268,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Player update failed");
       }
@@ -197,7 +296,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Payment update failed");
       }
@@ -209,7 +307,6 @@ export default function AdminDashboard() {
     }
   }
 
-  // APPROVED PLAYER SEASON CHANGE
   async function updatePlayerSeason(id, season) {
     setChangingSeasonId(id);
     setError("");
@@ -219,14 +316,10 @@ export default function AdminDashboard() {
       const response = await fetch("/api/admin/players", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id,
-          season: Number(season)
-        })
+        body: JSON.stringify({ id, season: Number(season) })
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Season update failed");
       }
@@ -262,7 +355,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Player delete failed");
       }
@@ -286,7 +378,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Fixtures load failed");
       }
@@ -302,9 +393,7 @@ export default function AdminDashboard() {
   async function uploadMatchBanner(fixtureId, type, file) {
     if (!file) return;
 
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-    if (!allowedTypes.includes(file.type)) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setBannerError("Only JPG, PNG and WEBP images are allowed.");
       setBannerMessage("");
       return;
@@ -317,7 +406,6 @@ export default function AdminDashboard() {
     }
 
     const key = `${fixtureId}-${type}`;
-
     setBannerLoading(prev => ({ ...prev, [key]: true }));
     setBannerError("");
     setBannerMessage("");
@@ -334,7 +422,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || data.error || "Banner upload failed");
       }
@@ -362,7 +449,6 @@ export default function AdminDashboard() {
     }
 
     const key = `${fixtureId}-${type}`;
-
     setBannerLoading(prev => ({ ...prev, [key]: true }));
     setBannerError("");
     setBannerMessage("");
@@ -371,14 +457,10 @@ export default function AdminDashboard() {
       const response = await fetch("/api/admin/match-banner", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fixture_id: fixtureId,
-          type
-        })
+        body: JSON.stringify({ fixture_id: fixtureId, type })
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || data.error || "Banner delete failed");
       }
@@ -398,7 +480,9 @@ export default function AdminDashboard() {
       "player-approval",
       "approved-players",
       "rejected-players",
-      "payments"
+      "payments",
+      "fixtures-management",
+      "match-results"
     ].includes(active)) {
       loadPlayers();
     }
@@ -412,55 +496,19 @@ export default function AdminDashboard() {
     }
   }, [active]);
 
-  const pendingPlayers = players.filter(
-    player => player.status === "pending"
-  );
-
-  const approvedPlayers = players.filter(
-    player => player.status === "approved"
-  );
-
-  const rejectedPlayers = players.filter(
-    player => player.status === "rejected"
-  );
-
-  // Only approved players of the selected season
-  const approvedPlayersForSeason = approvedPlayers.filter(
-    player => Number(player.season || 3) === approvedSeason
-  );
-
-  let displayedPlayers = players;
-
-  if (active === "player-approval") {
-    displayedPlayers = pendingPlayers;
-  } else if (active === "approved-players") {
-    displayedPlayers = approvedPlayersForSeason;
-  } else if (active === "rejected-players") {
-    displayedPlayers = rejectedPlayers;
-  }
-
-  const isPlayerSection = [
-    "registered-players",
-    "player-approval",
-    "approved-players",
-    "rejected-players"
-  ].includes(active);
-
   function changeFixtureField(e) {
-    setFixtureForm({
-      ...fixtureForm,
+    setFixtureForm(prev => ({
+      ...prev,
       [e.target.name]: e.target.value
-    });
+    }));
   }
 
   function editFixture(fixture) {
     setEditingId(fixture.id);
 
     let localTime = "";
-
     if (fixture.match_time) {
       const date = new Date(fixture.match_time);
-
       localTime = new Date(
         date.getTime() - date.getTimezoneOffset() * 60000
       ).toISOString().slice(0, 16);
@@ -481,7 +529,6 @@ export default function AdminDashboard() {
     setSelectedSeason(String(fixture.season || 1));
     setMessage("");
     setError("");
-
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -514,19 +561,14 @@ export default function AdminDashboard() {
         method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          editingId
-            ? { id: editingId, ...payload }
-            : payload
+          editingId ? { id: editingId, ...payload } : payload
         )
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(
-          data.details?.message ||
-          data.message ||
-          "Could not save fixture"
+          data.details?.message || data.message || "Could not save fixture"
         );
       }
 
@@ -538,7 +580,6 @@ export default function AdminDashboard() {
 
       setFixtureForm(emptyForm);
       setEditingId(null);
-
       await loadFixtures();
     } catch (err) {
       setError(err.message || "Save failed");
@@ -563,7 +604,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Delete failed");
       }
@@ -573,6 +613,39 @@ export default function AdminDashboard() {
     } catch (err) {
       setError(err.message || "Delete failed");
     }
+  }
+
+  function chooseResultPlayer(which, player) {
+    const next1 = which === 1 ? player.player_name : resultPlayer1;
+    const next2 = which === 2 ? player.player_name : resultPlayer2;
+
+    if (which === 1) setResultPlayer1(player.player_name);
+    if (which === 2) setResultPlayer2(player.player_name);
+
+    if (!next1 || !next2) {
+      setResultForm(emptyResult);
+      return;
+    }
+
+    const fixture = seasonFixtures.find(item =>
+      item.player1_name === next1 &&
+      item.player2_name === next2
+    );
+
+    if (!fixture) {
+      setResultForm(emptyResult);
+      setError("এই দুই খেলোয়াড়ের মধ্যে এই Season-এ কোনো Fixture পাওয়া যায়নি।");
+      return;
+    }
+
+    setResultForm({
+      fixture_id: fixture.id,
+      player1_score: fixture.player1_score ?? "",
+      player2_score: fixture.player2_score ?? ""
+    });
+
+    setError("");
+    setMessage("");
   }
 
   async function saveMatchResult(e) {
@@ -613,14 +686,14 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Result save failed");
       }
 
       setMessage("Match result saved successfully!");
       setResultForm(emptyResult);
-
+      setResultPlayer1("");
+      setResultPlayer2("");
       await loadFixtures();
     } catch (err) {
       setError(err.message || "Result save failed");
@@ -644,7 +717,6 @@ export default function AdminDashboard() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Publish failed");
       }
@@ -665,9 +737,7 @@ export default function AdminDashboard() {
     if (
       fixture.player1_score == null ||
       fixture.player2_score == null
-    ) {
-      return "Result not entered";
-    }
+    ) return "Result not entered";
 
     if (fixture.player1_score > fixture.player2_score) {
       return fixture.player1_name + " WINNER";
@@ -694,18 +764,10 @@ export default function AdminDashboard() {
 
     function addPlayer(name) {
       if (!name) return;
-
       if (!table[name]) {
         table[name] = {
-          name,
-          P: 0,
-          W: 0,
-          D: 0,
-          L: 0,
-          GF: 0,
-          GA: 0,
-          GD: 0,
-          PTS: 0
+          name, P: 0, W: 0, D: 0, L: 0,
+          GF: 0, GA: 0, GD: 0, PTS: 0
         };
       }
     }
@@ -723,35 +785,31 @@ export default function AdminDashboard() {
       addPlayer(p1);
       addPlayer(p2);
 
-      table[p1].P += 1;
-      table[p2].P += 1;
-
+      table[p1].P++;
+      table[p2].P++;
       table[p1].GF += s1;
       table[p1].GA += s2;
       table[p2].GF += s2;
       table[p2].GA += s1;
 
       if (s1 > s2) {
-        table[p1].W += 1;
-        table[p2].L += 1;
+        table[p1].W++;
+        table[p2].L++;
         table[p1].PTS += 3;
       } else if (s2 > s1) {
-        table[p2].W += 1;
-        table[p1].L += 1;
+        table[p2].W++;
+        table[p1].L++;
         table[p2].PTS += 3;
       } else {
-        table[p1].D += 1;
-        table[p2].D += 1;
-        table[p1].PTS += 1;
-        table[p2].PTS += 1;
+        table[p1].D++;
+        table[p2].D++;
+        table[p1].PTS++;
+        table[p2].PTS++;
       }
     });
 
     return Object.values(table)
-      .map(player => ({
-        ...player,
-        GD: player.GF - player.GA
-      }))
+      .map(player => ({ ...player, GD: player.GF - player.GA }))
       .sort((a, b) =>
         b.PTS - a.PTS ||
         b.GD - a.GD ||
@@ -768,13 +826,14 @@ export default function AdminDashboard() {
         <label style={{ color: "#d4af37", fontWeight: "bold" }}>
           SELECT SEASON
         </label>
-
         <select
           style={inputStyle}
           value={selectedSeason}
           onChange={e => {
             setSelectedSeason(e.target.value);
             setResultForm(emptyResult);
+            setResultPlayer1("");
+            setResultPlayer2("");
             setMessage("");
             setError("");
             setBannerMessage("");
@@ -815,7 +874,7 @@ export default function AdminDashboard() {
         {imageUrl ? (
           <img
             src={imageUrl}
-            alt={isFixture ? "Fixture banner" : "Result banner"}
+            alt="Match banner"
             style={{
               width: "100%",
               maxHeight: "260px",
@@ -844,15 +903,10 @@ export default function AdminDashboard() {
           type="file"
           accept="image/jpeg,image/png,image/webp"
           disabled={busy}
-          style={{
-            ...inputStyle,
-            background: "#171717"
-          }}
+          style={{ ...inputStyle, background: "#171717" }}
           onChange={e => {
             const file = e.target.files?.[0];
-            if (file) {
-              uploadMatchBanner(fixture.id, type, file);
-            }
+            if (file) uploadMatchBanner(fixture.id, type, file);
             e.target.value = "";
           }}
         />
@@ -873,8 +927,7 @@ export default function AdminDashboard() {
               color: "white",
               border: 0,
               borderRadius: "6px",
-              fontWeight: "bold",
-              opacity: busy ? 0.6 : 1
+              fontWeight: "bold"
             }}
           >
             {busy ? "PLEASE WAIT..." : "🗑 DELETE THIS BANNER"}
@@ -887,6 +940,19 @@ export default function AdminDashboard() {
       </div>
     );
   }
+
+  let displayedPlayers = players;
+
+  if (active === "player-approval") displayedPlayers = pendingPlayers;
+  if (active === "approved-players") displayedPlayers = approvedPlayersForSeason;
+  if (active === "rejected-players") displayedPlayers = rejectedPlayers;
+
+  const isPlayerSection = [
+    "registered-players",
+    "player-approval",
+    "approved-players",
+    "rejected-players"
+  ].includes(active);
 
   return (
     <main style={{
@@ -908,8 +974,7 @@ export default function AdminDashboard() {
           color: "#080808",
           border: 0,
           borderRadius: "7px",
-          fontWeight: "bold",
-          cursor: "pointer"
+          fontWeight: "bold"
         }}
       >
         ← BACK
@@ -926,8 +991,7 @@ export default function AdminDashboard() {
           color: "white",
           border: 0,
           borderRadius: "7px",
-          fontWeight: "bold",
-          cursor: "pointer"
+          fontWeight: "bold"
         }}
       >
         {loggingOut ? "LOGGING OUT..." : "LOGOUT"}
@@ -941,9 +1005,7 @@ export default function AdminDashboard() {
         {current ? current[1] : "ADMIN DASHBOARD"}
       </h2>
 
-      <button onClick={() => setActive("dashboard")}>
-        HOME
-      </button>
+      <button onClick={() => setActive("dashboard")}>HOME</button>
 
       <section style={{
         display: "grid",
@@ -980,7 +1042,7 @@ export default function AdminDashboard() {
 
           <p>Total Registered: {players.length}</p>
           <p>Pending: {pendingPlayers.length}</p>
-          <p>Approved: {approvedPlayers.length}</p>
+          <p>Approved: {players.filter(p => p.status === "approved").length}</p>
           <p>Rejected: {rejectedPlayers.length}</p>
 
           <button onClick={loadPlayers} disabled={loading} style={goldButton}>
@@ -991,7 +1053,6 @@ export default function AdminDashboard() {
           {error && <p style={{ color: "#ff5555" }}>{error}</p>}
           {loading && <p>Loading players...</p>}
 
-          {/* APPROVED PLAYER SEASON TABS */}
           {active === "approved-players" && (
             <div style={{
               marginTop: "20px",
@@ -1000,11 +1061,7 @@ export default function AdminDashboard() {
               border: "1px solid #80651e",
               borderRadius: "10px"
             }}>
-              <h3 style={{
-                color: "#d4af37",
-                textAlign: "center",
-                marginTop: "5px"
-              }}>
+              <h3 style={{ color: "#d4af37", textAlign: "center" }}>
                 SELECT APPROVED PLAYERS SEASON
               </h3>
 
@@ -1014,8 +1071,9 @@ export default function AdminDashboard() {
                 gap: "8px"
               }}>
                 {playerSeasons.map(season => {
-                  const count = approvedPlayers.filter(
-                    player => Number(player.season || 3) === season
+                  const count = players.filter(
+                    p => p.status === "approved" &&
+                      Number(p.season || 3) === season
                   ).length;
 
                   return (
@@ -1025,30 +1083,20 @@ export default function AdminDashboard() {
                       onClick={() => setApprovedSeason(season)}
                       style={{
                         padding: "13px 5px",
-                        background: approvedSeason === season
-                          ? "#d4af37"
-                          : "#202020",
-                        color: approvedSeason === season
-                          ? "#000"
-                          : "#d4af37",
+                        background: approvedSeason === season ? "#d4af37" : "#202020",
+                        color: approvedSeason === season ? "#000" : "#d4af37",
                         border: "1px solid #d4af37",
                         borderRadius: "7px",
                         fontWeight: "bold"
                       }}
                     >
-                      SEASON {season}
-                      <br />
-                      ({count})
+                      SEASON {season}<br />({count})
                     </button>
                   );
                 })}
               </div>
 
-              <h3 style={{
-                color: "#d4af37",
-                textAlign: "center",
-                marginBottom: 0
-              }}>
+              <h3 style={{ color: "#d4af37", textAlign: "center" }}>
                 SEASON {approvedSeason} APPROVED PLAYERS
               </h3>
 
@@ -1136,9 +1184,7 @@ export default function AdminDashboard() {
                       </select>
 
                       {changingSeasonId === player.id && (
-                        <p style={{ color: "#d4af37" }}>
-                          Updating season...
-                        </p>
+                        <p style={{ color: "#d4af37" }}>Updating season...</p>
                       )}
 
                       <button
@@ -1152,16 +1198,10 @@ export default function AdminDashboard() {
                           color: "white",
                           border: 0,
                           borderRadius: "7px",
-                          fontWeight: "bold",
-                          cursor: deletingId === player.id
-                            ? "not-allowed"
-                            : "pointer",
-                          opacity: deletingId === player.id ? 0.6 : 1
+                          fontWeight: "bold"
                         }}
                       >
-                        {deletingId === player.id
-                          ? "DELETING..."
-                          : "🗑 DELETE PLAYER"}
+                        {deletingId === player.id ? "DELETING..." : "🗑 DELETE PLAYER"}
                       </button>
                     </>
                   )}
@@ -1214,9 +1254,7 @@ export default function AdminDashboard() {
               required
             >
               {groups.map(group => (
-                <option key={group} value={group}>
-                  Group {group}
-                </option>
+                <option key={group} value={group}>Group {group}</option>
               ))}
             </select>
 
@@ -1244,14 +1282,21 @@ export default function AdminDashboard() {
               placeholder="Example: 1"
             />
 
-            <label>Player 1 Name</label>
-            <input
-              style={inputStyle}
-              name="player1_name"
-              required
+            <PlayerAutocomplete
+              label="Player 1 Name"
               value={fixtureForm.player1_name}
-              onChange={changeFixtureField}
-              placeholder="Player 1 name"
+              players={approvedPlayers}
+              placeholder="Search Player 1"
+              onChange={value => setFixtureForm(prev => ({
+                ...prev,
+                player1_name: value,
+                player1_district: ""
+              }))}
+              onSelect={player => setFixtureForm(prev => ({
+                ...prev,
+                player1_name: player.player_name,
+                player1_district: player.district || ""
+              }))}
             />
 
             <label>Player 1 District</label>
@@ -1263,14 +1308,21 @@ export default function AdminDashboard() {
               placeholder="Player 1 district"
             />
 
-            <label>Player 2 Name</label>
-            <input
-              style={inputStyle}
-              name="player2_name"
-              required
+            <PlayerAutocomplete
+              label="Player 2 Name"
               value={fixtureForm.player2_name}
-              onChange={changeFixtureField}
-              placeholder="Player 2 name"
+              players={approvedPlayers}
+              placeholder="Search Player 2"
+              onChange={value => setFixtureForm(prev => ({
+                ...prev,
+                player2_name: value,
+                player2_district: ""
+              }))}
+              onSelect={player => setFixtureForm(prev => ({
+                ...prev,
+                player2_name: player.player_name,
+                player2_district: player.district || ""
+              }))}
             />
 
             <label>Player 2 District</label>
@@ -1361,24 +1413,30 @@ export default function AdminDashboard() {
 
               <BannerControls fixture={fixture} type="fixture" />
 
-              <button onClick={() => editFixture(fixture)} style={{
-                padding: "10px 15px",
-                marginTop: "12px",
-                marginRight: "8px",
-                background: "#d4af37",
-                border: 0,
-                borderRadius: "5px"
-              }}>
+              <button
+                onClick={() => editFixture(fixture)}
+                style={{
+                  padding: "10px 15px",
+                  marginTop: "12px",
+                  marginRight: "8px",
+                  background: "#d4af37",
+                  border: 0,
+                  borderRadius: "5px"
+                }}
+              >
                 EDIT
               </button>
 
-              <button onClick={() => deleteFixture(fixture.id)} style={{
-                padding: "10px 15px",
-                background: "#b91c1c",
-                color: "white",
-                border: 0,
-                borderRadius: "5px"
-              }}>
+              <button
+                onClick={() => deleteFixture(fixture.id)}
+                style={{
+                  padding: "10px 15px",
+                  background: "#b91c1c",
+                  color: "white",
+                  border: 0,
+                  borderRadius: "5px"
+                }}
+              >
                 DELETE
               </button>
             </div>
@@ -1398,6 +1456,36 @@ export default function AdminDashboard() {
           <SeasonSelector />
 
           <form onSubmit={saveMatchResult}>
+            <h3 style={{ color: "#d4af37" }}>SEARCH PLAYERS TO SELECT MATCH</h3>
+
+            <PlayerAutocomplete
+              label="Player 1"
+              value={resultPlayer1}
+              players={approvedPlayers}
+              placeholder="Search Player 1"
+              onChange={value => {
+                setResultPlayer1(value);
+                setResultForm(emptyResult);
+              }}
+              onSelect={player => chooseResultPlayer(1, player)}
+            />
+
+            <PlayerAutocomplete
+              label="Player 2"
+              value={resultPlayer2}
+              players={approvedPlayers}
+              placeholder="Search Player 2"
+              onChange={value => {
+                setResultPlayer2(value);
+                setResultForm(emptyResult);
+              }}
+              onSelect={player => chooseResultPlayer(2, player)}
+            />
+
+            <p style={{ color: "#aaa", fontSize: "12px" }}>
+              দুই খেলোয়াড় নির্বাচন করলে তাদের Fixture স্বয়ংক্রিয়ভাবে খুঁজে নেওয়া হবে।
+            </p>
+
             <label>Select Match - Season {selectedSeason}</label>
 
             <select
@@ -1406,7 +1494,7 @@ export default function AdminDashboard() {
               value={resultForm.fixture_id}
               onChange={e => {
                 const fixture = seasonFixtures.find(
-                  item => item.id === e.target.value
+                  item => String(item.id) === e.target.value
                 );
 
                 setResultForm({
@@ -1415,6 +1503,8 @@ export default function AdminDashboard() {
                   player2_score: fixture?.player2_score ?? ""
                 });
 
+                setResultPlayer1(fixture?.player1_name || "");
+                setResultPlayer2(fixture?.player2_name || "");
                 setError("");
                 setMessage("");
               }}
@@ -1439,10 +1529,10 @@ export default function AdminDashboard() {
                   step="1"
                   required
                   value={resultForm.player1_score}
-                  onChange={e => setResultForm({
-                    ...resultForm,
+                  onChange={e => setResultForm(prev => ({
+                    ...prev,
                     player1_score: e.target.value
-                  })}
+                  }))}
                   placeholder="Player 1 goals"
                 />
 
@@ -1454,10 +1544,10 @@ export default function AdminDashboard() {
                   step="1"
                   required
                   value={resultForm.player2_score}
-                  onChange={e => setResultForm({
-                    ...resultForm,
+                  onChange={e => setResultForm(prev => ({
+                    ...prev,
                     player2_score: e.target.value
-                  })}
+                  }))}
                   placeholder="Player 2 goals"
                 />
 
@@ -1518,16 +1608,19 @@ export default function AdminDashboard() {
 
               <BannerControls fixture={fixture} type="result" />
 
-              <button onClick={() => publishMatchResult(fixture)} style={{
-                width: "100%",
-                padding: "12px",
-                marginTop: "12px",
-                background: fixture.result_published ? "#b91c1c" : "#15803d",
-                color: "white",
-                border: 0,
-                borderRadius: "6px",
-                fontWeight: "bold"
-              }}>
+              <button
+                onClick={() => publishMatchResult(fixture)}
+                style={{
+                  width: "100%",
+                  padding: "12px",
+                  marginTop: "12px",
+                  background: fixture.result_published ? "#b91c1c" : "#15803d",
+                  color: "white",
+                  border: 0,
+                  borderRadius: "6px",
+                  fontWeight: "bold"
+                }}
+              >
                 {fixture.result_published ? "UNPUBLISH RESULT" : "PUBLISH RESULT"}
               </button>
             </div>
@@ -1580,10 +1673,11 @@ export default function AdminDashboard() {
             ))}
           </div>
 
-          <button onClick={loadFixtures} disabled={loading} style={{
-            ...goldButton,
-            width: "100%"
-          }}>
+          <button
+            onClick={loadFixtures}
+            disabled={loading}
+            style={{ ...goldButton, width: "100%" }}
+          >
             {loading ? "REFRESHING..." : "REFRESH POINTS TABLE"}
           </button>
 
@@ -1627,7 +1721,6 @@ export default function AdminDashboard() {
                       background: index % 2 === 0 ? "#171717" : "#242424"
                     }}>
                       <td style={{ padding: "11px 7px" }}>{index + 1}</td>
-
                       <td style={{
                         padding: "11px 7px",
                         textAlign: "left",
@@ -1636,7 +1729,6 @@ export default function AdminDashboard() {
                       }}>
                         {player.name}
                       </td>
-
                       {["P", "W", "D", "L", "GF", "GA", "GD", "PTS"].map(key => (
                         <td key={key} style={{ padding: "11px 7px" }}>
                           {player[key]}
@@ -1666,9 +1758,9 @@ export default function AdminDashboard() {
           <h2 style={{ color: "#d4af37" }}>💳 PAYMENT MANAGEMENT</h2>
 
           <p>Total Registered Players: {players.length}</p>
-          <p>Pending Payments: {players.filter(player => (player.payment_status || "pending") === "pending").length}</p>
-          <p>Approved Payments: {players.filter(player => player.payment_status === "approved").length}</p>
-          <p>Rejected Payments: {players.filter(player => player.payment_status === "rejected").length}</p>
+          <p>Pending Payments: {players.filter(p => (p.payment_status || "pending") === "pending").length}</p>
+          <p>Approved Payments: {players.filter(p => p.payment_status === "approved").length}</p>
+          <p>Rejected Payments: {players.filter(p => p.payment_status === "rejected").length}</p>
 
           <button onClick={loadPlayers} disabled={loading} style={goldButton}>
             {loading ? "LOADING..." : "REFRESH PAYMENTS"}
@@ -1684,7 +1776,9 @@ export default function AdminDashboard() {
 
           {players.map(player => (
             <div key={player.id} style={cardStyle}>
-              <h3 style={{ color: "#d4af37" }}>{player.player_name || "Unnamed Player"}</h3>
+              <h3 style={{ color: "#d4af37" }}>
+                {player.player_name || "Unnamed Player"}
+              </h3>
               <p>Phone: {player.phone_number || "N/A"}</p>
               <p>District: {player.district || "N/A"}</p>
               <p>Entry Fee: ৳{player.entry_fee ?? 60}</p>
