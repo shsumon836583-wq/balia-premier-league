@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 
 export default function Home() {
   const [form, setForm] = useState({
@@ -13,62 +14,75 @@ export default function Home() {
     password: "",
     confirm_password: "",
     payment_method: "",
-    transaction_id: ""
+    transaction_id: "",
   });
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [overview, setOverview] = useState(null);
+  const [results, setResults] = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
 
-  const inputStyle = {
-    width: "100%",
-    padding: "14px",
-    marginTop: "7px",
-    marginBottom: "16px",
-    background: "#171717",
-    color: "white",
-    border: "1px solid #80651e",
-    borderRadius: "7px",
-    boxSizing: "border-box",
-    fontSize: "15px"
-  };
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [overviewRes, resultsRes] = await Promise.all([
+          fetch("/api/tournament-overview"),
+          fetch("/api/public-results"),
+        ]);
+
+        const overviewData = await overviewRes.json();
+        const resultsData = await resultsRes.json();
+
+        if (overviewData.success) {
+          setOverview(overviewData.overview);
+          setUpcoming(
+            (overviewData.fixtures || [])
+              .filter((m) => m.status !== "completed")
+              .slice(0, 4)
+          );
+        }
+
+        if (resultsData.success) {
+          setResults((resultsData.results || []).slice(0, 4));
+        }
+      } catch (error) {
+        console.error("Data loading error:", error);
+      }
+    }
+
+    loadData();
+  }, []);
 
   function handleChange(e) {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    });
+    setForm({ ...form, [e.target.name]: e.target.value });
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
+    setMessage("");
+
+    if (form.password.length < 8) {
+      setMessage("Password কমপক্ষে ৮ অক্ষরের হতে হবে।");
+      return;
+    }
+
+    if (form.password !== form.confirm_password) {
+      setMessage("Password এবং Confirm Password মিলছে না।");
+      return;
+    }
+
+    if (!form.payment_method || !form.transaction_id.trim()) {
+      setMessage("Payment Method এবং Transaction ID দিতে হবে।");
+      return;
+    }
 
     setLoading(true);
-    setMessage("");
-    setError("");
 
     try {
-      if (form.password.length < 8) {
-        throw new Error("Password must be at least 8 characters");
-      }
-
-      if (form.password !== form.confirm_password) {
-        throw new Error("Passwords do not match");
-      }
-
-      if (!form.payment_method) {
-        throw new Error("Please select a payment method");
-      }
-
-      if (!form.transaction_id.trim()) {
-        throw new Error("Please enter your Transaction ID");
-      }
-
       const response = await fetch("/api/register", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           player_name: form.player_name,
           district: form.district,
@@ -77,18 +91,18 @@ export default function Home() {
           efootball_user_id: form.efootball_user_id,
           password: form.password,
           payment_method: form.payment_method,
-          transaction_id: form.transaction_id
-        })
+          transaction_id: form.transaction_id,
+        }),
       });
 
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.error || "Registration failed");
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Registration failed.");
       }
 
       setMessage(
-        "Registration successful! Your payment and registration are waiting for Admin approval."
+        "Registration সফল হয়েছে! Admin Payment Verify করলে তোমার Account Approved হবে।"
       );
 
       setForm({
@@ -100,253 +114,384 @@ export default function Home() {
         password: "",
         confirm_password: "",
         payment_method: "",
-        transaction_id: ""
+        transaction_id: "",
       });
-
-    } catch (err) {
-      setError(err.message || "Something went wrong");
+    } catch (error) {
+      setMessage(error.message || "সমস্যা হয়েছে। আবার চেষ্টা করো।");
     } finally {
       setLoading(false);
     }
   }
 
+  const inputStyle = {
+    width: "100%",
+    padding: "13px",
+    marginTop: "7px",
+    marginBottom: "14px",
+    borderRadius: "8px",
+    border: "1px solid #555",
+    background: "#171717",
+    color: "white",
+    boxSizing: "border-box",
+    fontSize: "15px",
+  };
+
+  const cardStyle = {
+    background: "#171717",
+    border: "1px solid #444",
+    borderRadius: "12px",
+    padding: "18px",
+    marginBottom: "16px",
+  };
+
+  const gold = "#d4af37";
+
   return (
-    <main style={{
-      minHeight: "100vh",
-      background: "#080808",
-      color: "white",
-      fontFamily: "Arial, sans-serif",
-      padding: "20px"
-    }}>
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#080808",
+        color: "white",
+        padding: "15px",
+        fontFamily: "Arial, sans-serif",
+      }}
+    >
+      <div style={{ maxWidth: "850px", margin: "auto" }}>
+        {/* HEADER */}
+        <header style={{ textAlign: "center", padding: "25px 0" }}>
+          <h1 style={{ color: gold, fontSize: "32px", margin: "5px" }}>
+            👑 BALIA PREMIER LEAGUE
+          </h1>
+          <p style={{ color: "#ccc" }}>OFFICIAL eFOOTBALL TOURNAMENT</p>
+          <h2 style={{ color: gold }}>SEASON 3</h2>
+        </header>
 
-      <header style={{
-        textAlign: "center",
-        padding: "25px 0"
-      }}>
-        <h1 style={{
-          color: "#d4af37",
-          fontSize: "27px"
-        }}>
-          🏆 BALIA PREMIER LEAGUE
-        </h1>
+        {/* LOGIN BUTTONS */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "12px",
+            marginBottom: "25px",
+          }}
+        >
+          <Link
+            href="/player-login"
+            style={{
+              background: gold,
+              color: "black",
+              padding: "15px 5px",
+              borderRadius: "9px",
+              textAlign: "center",
+              textDecoration: "none",
+              fontWeight: "bold",
+            }}
+          >
+            👤 PLAYER LOGIN
+          </Link>
 
-        <h3 style={{ color: "#d4af37" }}>
-          BPL SEASON 3
-        </h3>
+          <Link
+            href="/admin/dashboard"
+            style={{
+              background: "#292929",
+              color: gold,
+              border: `1px solid ${gold}`,
+              padding: "15px 5px",
+              borderRadius: "9px",
+              textAlign: "center",
+              textDecoration: "none",
+              fontWeight: "bold",
+            }}
+          >
+            🔐 ADMIN LOGIN
+          </Link>
+        </div>
 
-        <p style={{ color: "#aaa" }}>
-          Official eFootball Tournament Website
-        </p>
-      </header>
-
-      {/* SEASON 3 ANNOUNCEMENT */}
-
-      <section style={{
-        maxWidth: "500px",
-        margin: "0 auto 25px",
-        padding: "22px",
-        border: "2px solid #d4af37",
-        borderRadius: "12px",
-        background: "#101010",
-        textAlign: "center"
-      }}>
-
-        <h2 style={{ color: "#d4af37" }}>
-          🚨 OFFICIAL ANNOUNCEMENT 🚨
-        </h2>
-
-        <h2>🏆 SEASON 3 IS COMING!</h2>
-
-        <h3 style={{ color: "#d4af37" }}>
-          📅 STARTING DATE: 26 DECEMBER
-        </h3>
-
-        <p style={{ color: "#ccc" }}>
-          নতুন সিজন, নতুন লড়াই, নতুন স্বপ্ন!
-        </p>
-
-        <hr style={{ borderColor: "#80651e" }} />
-
-        <h2 style={{ color: "#d4af37" }}>
-          💰 PRIZE MONEY
-        </h2>
-
-        {[
-          ["🥇 1st Place", "৳১,২০০"],
-          ["🥈 2nd Place", "৳৫০০"],
-          ["🥉 3rd Place", "৳২৫০"],
-          ["🏅 4th Place", "৳১২৫"],
-          ["⚽ Top Scorer", "৳৭৫"],
-          ["🧤 Best Gloves", "৳৭৫"]
-        ].map((item, index) => (
-          <div key={index} style={{
+        {/* NAVIGATION */}
+        <div
+          style={{
             display: "flex",
-            justifyContent: "space-between",
-            padding: "11px",
-            marginBottom: "8px",
-            background: "#211b0e",
-            borderRadius: "7px"
-          }}>
-            <strong>{item[0]}</strong>
-            <strong style={{ color: "#d4af37" }}>
-              {item[1]}
-            </strong>
-          </div>
-        ))}
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: "9px",
+            marginBottom: "25px",
+          }}
+        >
+          {[
+            ["Results", "/results"],
+            ["Fixtures", "/fixtures"],
+            ["Points Table", "/points-table"],
+            ["Players", "/players"],
+            ["Tournament", "/tournament"],
+          ].map(([name, url]) => (
+            <Link
+              key={url}
+              href={url}
+              style={{
+                color: gold,
+                border: "1px solid #666",
+                padding: "9px 12px",
+                borderRadius: "7px",
+                textDecoration: "none",
+                fontSize: "13px",
+              }}
+            >
+              {name}
+            </Link>
+          ))}
+        </div>
 
-      </section>
+        {/* SEASON ANNOUNCEMENT */}
+        <section style={{ ...cardStyle, textAlign: "center" }}>
+          <h2 style={{ color: gold }}>🔥 SEASON 3 IS COMING!</h2>
+          <h3>২৬ ডিসেম্বর থেকে শুরু</h3>
+          <p style={{ color: "#ccc" }}>
+            নতুন মৌসুম, নতুন চ্যালেঞ্জ, নতুন চ্যাম্পিয়ন!
+          </p>
+          <p style={{ color: gold, fontWeight: "bold" }}>
+            Registration Fee: ৳60
+          </p>
+        </section>
 
-      {/* REGISTRATION + PAYMENT */}
-
-      <section style={{
-        maxWidth: "500px",
-        margin: "auto",
-        padding: "20px",
-        border: "1px solid #d4af37",
-        borderRadius: "12px",
-        background: "#101010"
-      }}>
-
-        <h2 style={{
-          textAlign: "center",
-          color: "#d4af37"
-        }}>
-          PLAYER REGISTRATION
+        {/* TOURNAMENT STATS */}
+        <h2 style={{ color: gold, textAlign: "center" }}>
+          📊 TOURNAMENT OVERVIEW
         </h2>
 
-        <p style={{
-          textAlign: "center",
-          color: "#aaa"
-        }}>
-          Register for Balia Premier League Season 3
-        </p>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, 1fr)",
+            gap: "10px",
+            marginBottom: "25px",
+          }}
+        >
+          {[
+            ["Total Players", overview?.total_players ?? "—"],
+            ["Total Matches", overview?.total_matches ?? "—"],
+            ["Completed", overview?.completed_matches ?? "—"],
+            ["Upcoming", overview?.upcoming_matches ?? "—"],
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              style={{
+                ...cardStyle,
+                textAlign: "center",
+                marginBottom: 0,
+              }}
+            >
+              <h2 style={{ color: gold, margin: "5px" }}>{value}</h2>
+              <p style={{ color: "#ccc", margin: "5px" }}>{label}</p>
+            </div>
+          ))}
+        </div>
 
-        <form onSubmit={handleSubmit}>
+        {/* PRIZE MONEY */}
+        <section style={cardStyle}>
+          <h2 style={{ color: gold, textAlign: "center" }}>
+            🏆 PRIZE MONEY
+          </h2>
 
-          <label>Player Name</label>
-          <input
-            style={inputStyle}
-            name="player_name"
-            value={form.player_name}
-            onChange={handleChange}
-            placeholder="Enter your player name"
-            required
-          />
+          {[
+            ["🥇 1st Place", "৳1,200"],
+            ["🥈 2nd Place", "৳500"],
+            ["🥉 3rd Place", "৳250"],
+            ["4th Place", "৳125"],
+            ["⚽ Top Scorer", "৳75"],
+            ["🧤 Best Gloves", "৳75"],
+          ].map(([name, amount]) => (
+            <div
+              key={name}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                padding: "10px 3px",
+                borderBottom: "1px solid #444",
+              }}
+            >
+              <span>{name}</span>
+              <strong style={{ color: gold }}>{amount}</strong>
+            </div>
+          ))}
+        </section>
 
-          <label>District</label>
-          <input
-            style={inputStyle}
-            name="district"
-            value={form.district}
-            onChange={handleChange}
-            placeholder="Enter your district"
-            required
-          />
+        {/* LATEST RESULTS */}
+        <section style={cardStyle}>
+          <h2 style={{ color: gold }}>⚽ LATEST MATCH RESULTS</h2>
 
-          <label>Phone Number</label>
-          <input
-            style={inputStyle}
-            type="tel"
-            name="phone_number"
-            value={form.phone_number}
-            onChange={handleChange}
-            placeholder="Enter your phone number"
-            required
-          />
+          {results.length === 0 ? (
+            <p style={{ color: "#aaa" }}>এখনো কোনো Result প্রকাশিত হয়নি।</p>
+          ) : (
+            results.map((match, index) => (
+              <div
+                key={match.id || index}
+                style={{
+                  padding: "12px 0",
+                  borderBottom: "1px solid #444",
+                }}
+              >
+                <strong>
+                  {match.player1_name} {match.player1_score} -{" "}
+                  {match.player2_score} {match.player2_name}
+                </strong>
+                <p style={{ color: "#aaa", fontSize: "13px" }}>
+                  Match Day {match.match_day} | Match No. {match.match_no}
+                </p>
+              </div>
+            ))
+          )}
 
-          <label>Team Name</label>
-          <input
-            style={inputStyle}
-            name="team_name"
-            value={form.team_name}
-            onChange={handleChange}
-            placeholder="Enter your team name"
-            required
-          />
+          <Link href="/results" style={{ color: gold }}>
+            View All Results →
+          </Link>
+        </section>
 
-          <label>eFootball User ID</label>
-          <input
-            style={inputStyle}
-            name="efootball_user_id"
-            value={form.efootball_user_id}
-            onChange={handleChange}
-            placeholder="Enter your eFootball User ID"
-            required
-          />
+        {/* UPCOMING MATCHES */}
+        <section style={cardStyle}>
+          <h2 style={{ color: gold }}>⏳ UPCOMING MATCHES</h2>
 
-          {/* PASSWORD */}
+          {upcoming.length === 0 ? (
+            <p style={{ color: "#aaa" }}>এখনো কোনো Upcoming Match নেই।</p>
+          ) : (
+            upcoming.map((match, index) => (
+              <div
+                key={match.id || index}
+                style={{
+                  padding: "12px 0",
+                  borderBottom: "1px solid #444",
+                }}
+              >
+                <strong>
+                  {match.player1_name} VS {match.player2_name}
+                </strong>
+                <p style={{ color: "#aaa", fontSize: "13px" }}>
+                  Match Day {match.match_day} | Match No. {match.match_no}
+                </p>
+                <p style={{ color: gold, fontSize: "13px" }}>
+                  {match.match_time || "Time Not Announced"}
+                </p>
+              </div>
+            ))
+          )}
 
-          <h3 style={{ color: "#d4af37" }}>
-            🔐 CREATE LOGIN PASSWORD
-          </h3>
+          <Link href="/fixtures" style={{ color: gold }}>
+            View All Fixtures →
+          </Link>
+        </section>
 
-          <label>Password</label>
-          <input
-            style={inputStyle}
-            type="password"
-            name="password"
-            value={form.password}
-            onChange={handleChange}
-            placeholder="Minimum 8 characters"
-            minLength={8}
-            required
-          />
+        {/* REGISTRATION FORM */}
+        <section
+          id="registration"
+          style={{
+            ...cardStyle,
+            border: `1px solid ${gold}`,
+          }}
+        >
+          <h2 style={{ color: gold, textAlign: "center" }}>
+            📝 PLAYER REGISTRATION
+          </h2>
 
-          <label>Confirm Password</label>
-          <input
-            style={inputStyle}
-            type="password"
-            name="confirm_password"
-            value={form.confirm_password}
-            onChange={handleChange}
-            placeholder="Enter password again"
-            minLength={8}
-            required
-          />
+          <form onSubmit={handleSubmit}>
+            <label>Player Name</label>
+            <input
+              style={inputStyle}
+              name="player_name"
+              value={form.player_name}
+              onChange={handleChange}
+              placeholder="Your Name"
+              required
+            />
 
-          {/* PAYMENT SECTION */}
+            <label>District</label>
+            <input
+              style={inputStyle}
+              name="district"
+              value={form.district}
+              onChange={handleChange}
+              placeholder="Your District"
+              required
+            />
 
-          <div style={{
-            marginTop: "12px",
-            padding: "16px",
-            background: "#211b0e",
-            border: "1px solid #80651e",
-            borderRadius: "10px"
-          }}>
+            <label>Phone Number</label>
+            <input
+              style={inputStyle}
+              name="phone_number"
+              value={form.phone_number}
+              onChange={handleChange}
+              placeholder="01XXXXXXXXX"
+              required
+            />
 
-            <h2 style={{
-              textAlign: "center",
-              color: "#d4af37"
-            }}>
-              💰 PAYMENT DETAILS
-            </h2>
+            <label>Team Name</label>
+            <input
+              style={inputStyle}
+              name="team_name"
+              value={form.team_name}
+              onChange={handleChange}
+              placeholder="Your Team Name"
+              required
+            />
 
-            <h2 style={{
-              textAlign: "center",
-              color: "#fff"
-            }}>
-              Registration Fee: ৳৬০
-            </h2>
+            <label>eFootball User ID</label>
+            <input
+              style={inputStyle}
+              name="efootball_user_id"
+              value={form.efootball_user_id}
+              onChange={handleChange}
+              placeholder="Your eFootball ID"
+              required
+            />
 
-            <p style={{ color: "#d4af37" }}>
-              bKash Personal: 01960419391
-            </p>
+            <label>Create Password</label>
+            <input
+              style={inputStyle}
+              type="password"
+              name="password"
+              value={form.password}
+              onChange={handleChange}
+              placeholder="Minimum 8 characters"
+              required
+              minLength={8}
+            />
 
-            <p style={{ color: "#d4af37" }}>
-              Nagad Personal: 01960419391
-            </p>
+            <label>Confirm Password</label>
+            <input
+              style={inputStyle}
+              type="password"
+              name="confirm_password"
+              value={form.confirm_password}
+              onChange={handleChange}
+              placeholder="Confirm your password"
+              required
+            />
 
-            <p style={{
-              color: "#ccc",
-              fontSize: "13px",
-              lineHeight: "1.6"
-            }}>
-              Send Money করে ৬০ টাকা পেমেন্ট করুন।
-              এরপর নিচে Payment Method এবং Transaction ID দিন।
-            </p>
+            {/* PAYMENT */}
+            <div
+              style={{
+                background: "#242014",
+                border: `1px solid ${gold}`,
+                padding: "15px",
+                borderRadius: "9px",
+                margin: "10px 0 18px",
+              }}
+            >
+              <h3 style={{ color: gold }}>💳 REGISTRATION PAYMENT</h3>
+              <h2 style={{ color: gold }}>Registration Fee: ৳60</h2>
+
+              <p>
+                <strong>bKash Personal:</strong> 01960419391
+              </p>
+              <p>
+                <strong>Nagad Personal:</strong> 01960419391
+              </p>
+
+              <p style={{ color: "#ddd", fontSize: "13px" }}>
+                উপরের যেকোনো নম্বরে Send Money করে Payment Method নির্বাচন
+                করো এবং Transaction ID দাও।
+              </p>
+            </div>
 
             <label>Payment Method</label>
-
             <select
               style={inputStyle}
               name="payment_method"
@@ -360,86 +505,65 @@ export default function Home() {
             </select>
 
             <label>Transaction ID</label>
-
             <input
               style={inputStyle}
               name="transaction_id"
               value={form.transaction_id}
               onChange={handleChange}
-              placeholder="Enter your Transaction ID"
+              placeholder="Enter Transaction ID"
               required
             />
 
-            <p style={{
-              color: "#facc15",
-              fontSize: "13px"
-            }}>
-              ⚠️ Payment verification will be done by Admin.
-            </p>
+            {message && (
+              <p
+                style={{
+                  color: message.includes("সফল") ? "#4ade80" : "#ff7777",
+                  background: "#252525",
+                  padding: "12px",
+                  borderRadius: "7px",
+                }}
+              >
+                {message}
+              </p>
+            )}
 
-          </div>
+            <button
+              type="submit"
+              disabled={loading}
+              style={{
+                width: "100%",
+                padding: "15px",
+                background: gold,
+                color: "black",
+                border: "none",
+                borderRadius: "8px",
+                fontWeight: "bold",
+                fontSize: "16px",
+                cursor: "pointer",
+              }}
+            >
+              {loading ? "PLEASE WAIT..." : "SUBMIT REGISTRATION"}
+            </button>
+          </form>
 
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              width: "100%",
-              padding: "15px",
-              marginTop: "18px",
-              background: "#d4af37",
-              color: "black",
-              border: "none",
-              borderRadius: "7px",
-              fontWeight: "bold",
-              fontSize: "16px",
-              cursor: "pointer"
-            }}
-          >
-            {loading ? "SUBMITTING..." : "SUBMIT REGISTRATION"}
-          </button>
-
-        </form>
-
-        {message && (
-          <p style={{
-            color: "#4ade80",
-            textAlign: "center",
-            marginTop: "18px"
-          }}>
-            {message}
+          <p style={{ color: "#aaa", fontSize: "12px", textAlign: "center" }}>
+            Registration ও Payment Admin Verify করার পর Account Approved হবে।
           </p>
-        )}
+        </section>
 
-        {error && (
-          <p style={{
-            color: "#ff5555",
+        {/* FOOTER */}
+        <footer
+          style={{
             textAlign: "center",
-            marginTop: "18px"
-          }}>
-            {error}
-          </p>
-        )}
-
-        <p style={{
-          color: "#aaa",
-          textAlign: "center",
-          fontSize: "13px",
-          marginTop: "18px"
-        }}>
-          Registration and payment will remain pending until admin approval.
-        </p>
-
-      </section>
-
-      <footer style={{
-        textAlign: "center",
-        marginTop: "40px",
-        color: "#888",
-        fontSize: "13px"
-      }}>
-        © 2026 BALIA PREMIER LEAGUE
-      </footer>
-
+            padding: "25px 5px",
+            color: "#888",
+            borderTop: "1px solid #333",
+          }}
+        >
+          <h3 style={{ color: gold }}>👑 BALIA PREMIER LEAGUE</h3>
+          <p>© 2026 BPL | All Rights Reserved</p>
+        </footer>
+      </div>
     </main>
   );
 }
