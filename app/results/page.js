@@ -36,10 +36,10 @@ export default function ResultsPage() {
   }, []);
 
   const seasons = [
-    ...new Set(results.map((match) => String(match.season)))
+    ...new Set(results.map(match => String(match.season)))
   ].sort((a, b) => Number(b) - Number(a));
 
-  const filteredResults = results.filter((match) => {
+  const filteredResults = results.filter(match => {
     const searchText = search.trim().toLowerCase();
 
     const matchesSearch =
@@ -145,7 +145,7 @@ export default function ResultsPage() {
           type="text"
           placeholder="Player name or district..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={e => setSearch(e.target.value)}
           style={{
             width: "100%",
             boxSizing: "border-box",
@@ -160,7 +160,7 @@ export default function ResultsPage() {
 
         <select
           value={seasonFilter}
-          onChange={(e) => setSeasonFilter(e.target.value)}
+          onChange={e => setSeasonFilter(e.target.value)}
           style={{
             width: "100%",
             padding: "13px",
@@ -172,7 +172,7 @@ export default function ResultsPage() {
         >
           <option value="all">All Seasons</option>
 
-          {seasons.map((season) => (
+          {seasons.map(season => (
             <option key={season} value={season}>
               Season {season}
             </option>
@@ -194,7 +194,7 @@ export default function ResultsPage() {
           </p>
         </section>
       ) : (
-        filteredResults.map((match) => {
+        filteredResults.map(match => {
           const p1Score = Number(match.player1_score);
           const p2Score = Number(match.player2_score);
 
@@ -215,9 +215,46 @@ export default function ResultsPage() {
                 color: "#aaa",
                 fontSize: "12px"
               }}>
-                <span>Season {match.season} • Group {match.group_name}</span>
-                <span>Match Day {match.match_day} • Match #{match.match_no}</span>
+                <span>
+                  Season {match.season} • Group {match.group_name}
+                </span>
+
+                <span>
+                  Match Day {match.match_day} • Match #{match.match_no}
+                </span>
               </div>
+
+              {match.result_banner_url && (
+                <div style={{
+                  marginTop: "15px",
+                  marginBottom: "15px"
+                }}>
+                  <img
+                    src={match.result_banner_url}
+                    alt={`Match ${match.match_no} result banner`}
+                    style={{
+                      width: "100%",
+                      height: "auto",
+                      maxHeight: "500px",
+                      objectFit: "contain",
+                      display: "block",
+                      borderRadius: "9px",
+                      background: "#080808"
+                    }}
+                  />
+
+                  <p style={{
+                    color: gold,
+                    textAlign: "center",
+                    fontSize: "10px",
+                    fontWeight: "bold",
+                    letterSpacing: "2px",
+                    marginTop: "8px"
+                  }}>
+                    OFFICIAL MATCH RESULT BANNER
+                  </p>
+                </div>
+              )}
 
               <div style={{
                 display: "grid",
