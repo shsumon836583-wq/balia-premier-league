@@ -94,7 +94,7 @@ export async function GET(request) {
     const { data: player, error: playerError } = await supabase
       .from("players")
       .select(
-        "id, auth_user_id, player_name, district, phone_number, team_name, efootball_user_id, status, payment_status"
+        "id, auth_user_id, player_name, district, phone_number, team_name, efootball_user_id, status, payment_status, avatar_url"
       )
       .eq("auth_user_id", authData.user.id)
       .maybeSingle();
