@@ -14,8 +14,13 @@ export default function PlayerLogin() {
   async function handleLogin(e) {
     e.preventDefault();
 
+    if (loading) return;
+
     setLoading(true);
     setError("");
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
     try {
       const response = await fetch("/api/player-login", {
@@ -24,9 +29,10 @@ export default function PlayerLogin() {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          phone_number: phone,
+          phone_number: phone.trim(),
           password
-        })
+        }),
+        signal: controller.signal
       });
 
       const data = await response.json();
@@ -35,11 +41,20 @@ export default function PlayerLogin() {
         throw new Error(data.error || "Login failed");
       }
 
-      router.push("/player-dashboard");
+      if (!data.success) {
+        throw new Error("Login unsuccessful");
+      }
+
+      router.replace("/player-dashboard");
 
     } catch (err) {
-      setError(err.message || "Something went wrong");
+      if (err.name === "AbortError") {
+        setError("Server response timeout. Please try again.");
+      } else {
+        setError(err.message || "Something went wrong");
+      }
     } finally {
+      clearTimeout(timeout);
       setLoading(false);
     }
   }
@@ -68,7 +83,6 @@ export default function PlayerLogin() {
       justifyContent: "center",
       alignItems: "center"
     }}>
-
       <section style={{
         width: "100%",
         maxWidth: "420px",
@@ -77,7 +91,6 @@ export default function PlayerLogin() {
         border: "1px solid #d4af37",
         borderRadius: "12px"
       }}>
-
         <h1 style={{
           color: "#d4af37",
           textAlign: "center"
@@ -93,7 +106,6 @@ export default function PlayerLogin() {
         </p>
 
         <form onSubmit={handleLogin}>
-
           <label>Phone Number</label>
 
           <input
@@ -128,12 +140,11 @@ export default function PlayerLogin() {
               borderRadius: "7px",
               fontSize: "16px",
               fontWeight: "bold",
-              cursor: "pointer"
+              cursor: loading ? "not-allowed" : "pointer"
             }}
           >
             {loading ? "LOGGING IN..." : "LOGIN"}
           </button>
-
         </form>
 
         {error && (
@@ -159,16 +170,11 @@ export default function PlayerLogin() {
           textAlign: "center",
           marginTop: "15px"
         }}>
-          <a
-            href="/"
-            style={{ color: "#d4af37" }}
-          >
+          <a href="/" style={{ color: "#d4af37" }}>
             ← Back to Registration
           </a>
         </p>
-
       </section>
-
     </main>
   );
 }
