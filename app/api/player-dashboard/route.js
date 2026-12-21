@@ -1,43 +1,95 @@
+
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 export async function GET(request) {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!url || !key) {
+    if (!url || !anonKey || !serviceKey) {
       return NextResponse.json(
         { error: "Server configuration missing" },
         { status: 500 }
       );
     }
 
-    const token = request.cookies.get("bpl_player_token")?.value;
+    let accessToken = request.cookies.get("bpl_player_token")?.value;
+    const refreshToken = request.cookies.get("bpl_player_refresh")?.value;
 
-    if (!token) {
+    if (!accessToken && !refreshToken) {
       return NextResponse.json(
         { error: "Please login first" },
         { status: 401 }
       );
     }
 
-    const supabase = createClient(url, key, {
+    const authClient = createClient(url, anonKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false
       }
     });
 
-    const { data: authData, error: authError } =
-      await supabase.auth.getUser(token);
+    let authData;
+    let authError;
 
-    if (authError || !authData.user) {
-      return NextResponse.json(
-        { error: "Invalid login session" },
+    if (accessToken) {
+      const result = await authClient.auth.getUser(accessToken);
+      authData = result.data;
+      authError = result.error;
+    }
+
+    let refreshedSession = null;
+
+    if ((!authData?.user || authError) && refreshToken) {
+      const refreshResult = await authClient.auth.refreshSession({
+        refresh_token: refreshToken
+      });
+
+      if (
+        !refreshResult.error &&
+        refreshResult.data.session &&
+        refreshResult.data.user
+      ) {
+        authData = { user: refreshResult.data.user };
+        refreshedSession = refreshResult.data.session;
+        authError = null;
+      }
+    }
+
+    if (authError || !authData?.user) {
+      const response = NextResponse.json(
+        { error: "Login session expired. Please login again." },
         { status: 401 }
       );
+
+      response.cookies.set("bpl_player_token", "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0
+      });
+
+      response.cookies.set("bpl_player_refresh", "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0
+      });
+
+      return response;
     }
+
+    const supabase = createClient(url, serviceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false
+      }
+    });
 
     const { data: player, error: playerError } = await supabase
       .from("players")
@@ -79,34 +131,29 @@ export async function GET(request) {
 
         return name1 === myName || name2 === myName;
       })
-      .sort((a, b) => {
-        return (
-          Number(b.season || 0) - Number(a.season || 0) ||
-          Number(a.match_day || 0) - Number(b.match_day || 0) ||
-          Number(a.match_no || 0) - Number(b.match_no || 0)
-        );
-      });
+      .sort((a, b) =>
+        Number(b.season || 0) - Number(a.season || 0) ||
+        Number(a.match_day || 0) - Number(b.match_day || 0) ||
+        Number(a.match_no || 0) - Number(b.match_no || 0)
+      );
 
-    // Use the season and group of the player's latest fixture.
     const currentSeason = Number(myMatches[0]?.season || 3);
     const currentGroup = myMatches[0]?.group_name || null;
 
     const standingsPlayers = {};
 
-    const completedMatches = (fixtures || []).filter((match) => {
-      return (
-        Number(match.season) === currentSeason &&
-        match.group_name === currentGroup &&
-        match.status === "completed" &&
-        match.result_published === true &&
-        match.player1_name &&
-        match.player2_name &&
-        match.player1_score !== null &&
-        match.player1_score !== undefined &&
-        match.player2_score !== null &&
-        match.player2_score !== undefined
-      );
-    });
+    const completedMatches = (fixtures || []).filter((match) =>
+      Number(match.season) === currentSeason &&
+      match.group_name === currentGroup &&
+      match.status === "completed" &&
+      match.result_published === true &&
+      match.player1_name &&
+      match.player2_name &&
+      match.player1_score !== null &&
+      match.player1_score !== undefined &&
+      match.player2_score !== null &&
+      match.player2_score !== undefined
+    );
 
     function createStanding(name) {
       if (!standingsPlayers[name]) {
@@ -186,7 +233,7 @@ export async function GET(request) {
       (p) => p.name.trim().toLowerCase() === myName
     ) || null;
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       player,
       matches: myMatches,
@@ -195,6 +242,34 @@ export async function GET(request) {
       standings,
       myStanding
     });
+
+    if (refreshedSession) {
+      response.cookies.set(
+        "bpl_player_token",
+        refreshedSession.access_token,
+        {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: refreshedSession.expires_in
+        }
+      );
+
+      response.cookies.set(
+        "bpl_player_refresh",
+        refreshedSession.refresh_token,
+        {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 30
+        }
+      );
+    }
+
+    return response;
 
   } catch (error) {
     return NextResponse.json(
