@@ -102,6 +102,7 @@ export async function GET(request) {
   }
 }
 
+// UPDATE PAYMENT STATUS OR PLAYER SEASON
 export async function PATCH(request) {
   try {
     if (!verifyAdmin(request)) {
@@ -111,11 +112,43 @@ export async function PATCH(request) {
       );
     }
 
-    const { id, payment_status } = await request.json();
+    const body = await request.json();
+    const { id, payment_status, season } = body;
 
-    if (!id || !["approved", "rejected", "pending"].includes(payment_status)) {
+    if (!id) {
       return Response.json(
-        { message: "Invalid payment information" },
+        { message: "Player ID is required" },
+        { status: 400 }
+      );
+    }
+
+    const updates = {};
+
+    if (payment_status !== undefined) {
+      if (!["approved", "rejected", "pending"].includes(payment_status)) {
+        return Response.json(
+          { message: "Invalid payment status" },
+          { status: 400 }
+        );
+      }
+
+      updates.payment_status = payment_status;
+    }
+
+    if (season !== undefined) {
+      if (![3, 4, 5].includes(Number(season))) {
+        return Response.json(
+          { message: "Season must be 3, 4 or 5" },
+          { status: 400 }
+        );
+      }
+
+      updates.season = Number(season);
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return Response.json(
+        { message: "Nothing to update" },
         { status: 400 }
       );
     }
@@ -139,9 +172,7 @@ export async function PATCH(request) {
           "Content-Type": "application/json",
           Prefer: "return=representation"
         },
-        body: JSON.stringify({
-          payment_status
-        }),
+        body: JSON.stringify(updates),
         cache: "no-store"
       }
     );
@@ -150,7 +181,7 @@ export async function PATCH(request) {
 
     if (!response.ok) {
       return Response.json(
-        { message: "Payment update failed", details: data },
+        { message: "Player update failed", details: data },
         { status: response.status }
       );
     }
@@ -163,7 +194,8 @@ export async function PATCH(request) {
     }
 
     return Response.json({
-      message: "Payment status updated successfully",
+      success: true,
+      message: "Player updated successfully",
       player: data[0]
     });
 
