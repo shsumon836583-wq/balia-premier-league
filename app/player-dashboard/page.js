@@ -21,6 +21,11 @@ export default function PlayerDashboard() {
   const [avatarMessage, setAvatarMessage] = useState("");
   const fileInputRef = useRef(null);
 
+  const [activeSection, setActiveSection] = useState("dashboard");
+  const [notifications, setNotifications] = useState([]);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
+
   const gold = "#d4af37";
 
   useEffect(() => {
@@ -58,8 +63,50 @@ export default function PlayerDashboard() {
     loadDashboard();
   }, [router]);
 
-  // BACK BUTTON FUNCTION
+  async function loadNotifications() {
+    setNotificationLoading(true);
+    setNotificationError("");
+
+    try {
+      const response = await fetch("/api/player-notifications", {
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          router.replace("/player-login");
+          return;
+        }
+
+        throw new Error(data.error || "Notifications loading failed");
+      }
+
+      setNotifications(data.notifications || []);
+
+    } catch (err) {
+      setNotificationError(
+        err.message || "Notifications loading failed"
+      );
+    } finally {
+      setNotificationLoading(false);
+    }
+  }
+
+  function openNotifications() {
+    setMenuOpen(false);
+    setActiveSection("notifications");
+    loadNotifications();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function handleBack() {
+    if (activeSection === "notifications") {
+      setActiveSection("dashboard");
+      return;
+    }
+
     if (window.history.length > 1) {
       router.back();
     } else {
@@ -105,17 +152,13 @@ export default function PlayerDashboard() {
     ];
 
     if (!allowedTypes.includes(file.type)) {
-      setAvatarMessage(
-        "শুধু JPG, PNG অথবা WEBP ছবি দেওয়া যাবে।"
-      );
+      setAvatarMessage("শুধু JPG, PNG অথবা WEBP ছবি দেওয়া যাবে।");
       event.target.value = "";
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      setAvatarMessage(
-        "ছবির সাইজ 2 MB-এর মধ্যে হতে হবে।"
-      );
+      setAvatarMessage("ছবির সাইজ 2 MB-এর মধ্যে হতে হবে।");
       event.target.value = "";
       return;
     }
@@ -135,9 +178,7 @@ export default function PlayerDashboard() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.error || "Photo upload failed"
-        );
+        throw new Error(result.error || "Photo upload failed");
       }
 
       setPlayer((previous) => ({
@@ -145,14 +186,10 @@ export default function PlayerDashboard() {
         avatar_url: result.avatar_url
       }));
 
-      setAvatarMessage(
-        "✅ Profile picture updated successfully!"
-      );
+      setAvatarMessage("✅ Profile picture updated successfully!");
 
     } catch (err) {
-      setAvatarMessage(
-        err.message || "Photo upload failed"
-      );
+      setAvatarMessage(err.message || "Photo upload failed");
     } finally {
       setAvatarLoading(false);
       event.target.value = "";
@@ -205,6 +242,7 @@ export default function PlayerDashboard() {
 
   const menuItems = [
     ["🏠", "HOME", "home"],
+    ["🔔", "NOTIFICATIONS", "notifications"],
     ["👤", "MY PROFILE", "profile"],
     ["⚽", "MY MATCH FIXTURES", "fixtures"],
     ["📊", "GROUP POINTS TABLE", "points"],
@@ -214,21 +252,33 @@ export default function PlayerDashboard() {
   function goToSection(section) {
     setMenuOpen(false);
 
+    if (section === "notifications") {
+      openNotifications();
+      return;
+    }
+
     if (section === "home") {
+      setActiveSection("dashboard");
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
     if (section === "profile") {
-      document.getElementById("profile")?.scrollIntoView({
-        behavior: "smooth"
-      });
+      setActiveSection("dashboard");
+      setTimeout(() => {
+        document.getElementById("profile")?.scrollIntoView({
+          behavior: "smooth"
+        });
+      }, 100);
     }
 
     if (section === "fixtures") {
-      document.getElementById("fixtures")?.scrollIntoView({
-        behavior: "smooth"
-      });
+      setActiveSection("dashboard");
+      setTimeout(() => {
+        document.getElementById("fixtures")?.scrollIntoView({
+          behavior: "smooth"
+        });
+      }, 100);
     }
 
     if (section === "points") {
@@ -284,8 +334,6 @@ export default function PlayerDashboard() {
               BALIA PREMIER LEAGUE
             </p>
           </div>
-
-          {/* BACK BUTTON */}
 
           <button
             onClick={handleBack}
@@ -394,7 +442,160 @@ export default function PlayerDashboard() {
             {logoutLoading ? "LOGGING OUT..." : "🚪 LOGOUT"}
           </button>
         </section>
+      ) : activeSection === "notifications" ? (
+
+        /* NOTIFICATIONS PAGE */
+
+        <section style={{
+          background: "linear-gradient(145deg,#191919,#101010)",
+          border: "1px solid #80651e",
+          borderRadius: "15px",
+          padding: "18px",
+          minHeight: "65vh"
+        }}>
+          <h1 style={{
+            color: gold,
+            textAlign: "center",
+            fontSize: "24px"
+          }}>
+            🔔 NOTIFICATIONS
+          </h1>
+
+          <p style={{
+            color: "#999",
+            textAlign: "center",
+            fontSize: "12px",
+            marginBottom: "22px"
+          }}>
+            BALIA PREMIER LEAGUE • OFFICIAL UPDATES
+          </p>
+
+          <button
+            onClick={loadNotifications}
+            disabled={notificationLoading}
+            style={{
+              ...buttonStyle,
+              marginBottom: "18px",
+              opacity: notificationLoading ? 0.6 : 1
+            }}
+          >
+            {notificationLoading ? "LOADING..." : "↻ REFRESH NOTIFICATIONS"}
+          </button>
+
+          {notificationLoading && (
+            <p style={{
+              color: gold,
+              textAlign: "center",
+              padding: "20px"
+            }}>
+              🔄 Loading notifications...
+            </p>
+          )}
+
+          {notificationError && (
+            <p style={{
+              color: "#ff6666",
+              textAlign: "center",
+              padding: "15px"
+            }}>
+              ❌ {notificationError}
+            </p>
+          )}
+
+          {!notificationLoading &&
+            !notificationError &&
+            notifications.length === 0 && (
+              <div style={{
+                background: "#211b0e",
+                border: "1px solid #70591c",
+                borderRadius: "12px",
+                padding: "30px 15px",
+                textAlign: "center"
+              }}>
+                <div style={{ fontSize: "40px" }}>🔔</div>
+                <h3 style={{ color: gold }}>
+                  No Notifications Yet
+                </h3>
+                <p style={{ color: "#aaa", fontSize: "13px" }}>
+                  নতুন কোনো নোটিফিকেশন প্রকাশিত হলে এখানে দেখা যাবে।
+                </p>
+              </div>
+            )}
+
+          {!notificationLoading &&
+            notifications.map((item) => (
+              <article
+                key={item.id}
+                style={{
+                  background: "#211b0e",
+                  border: "1px solid #70591c",
+                  borderRadius: "12px",
+                  padding: "16px",
+                  marginBottom: "14px"
+                }}
+              >
+                <div style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "8px",
+                  flexWrap: "wrap",
+                  marginBottom: "10px"
+                }}>
+                  <span style={{
+                    background: item.audience === "players"
+                      ? "#263c66"
+                      : "#17452b",
+                    color: item.audience === "players"
+                      ? "#93c5fd"
+                      : "#86efac",
+                    padding: "6px 10px",
+                    borderRadius: "20px",
+                    fontSize: "10px",
+                    fontWeight: "bold"
+                  }}>
+                    {item.audience === "players"
+                      ? "👤 PLAYER NOTICE"
+                      : "🌍 PUBLIC NOTICE"}
+                  </span>
+
+                  <span style={{
+                    color: "#999",
+                    fontSize: "10px"
+                  }}>
+                    {item.created_at
+                      ? new Date(item.created_at).toLocaleString("en-BD", {
+                          dateStyle: "medium",
+                          timeStyle: "short"
+                        })
+                      : ""}
+                  </span>
+                </div>
+
+                <h3 style={{
+                  color: gold,
+                  margin: "10px 0",
+                  fontSize: "18px"
+                }}>
+                  {item.title}
+                </h3>
+
+                <p style={{
+                  color: "#ddd",
+                  fontSize: "14px",
+                  lineHeight: "1.7",
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                  marginBottom: "0"
+                }}>
+                  {item.message}
+                </p>
+              </article>
+            ))}
+        </section>
+
       ) : (
+
         <>
           {/* DASHBOARD BANNER */}
 
@@ -451,10 +652,7 @@ export default function PlayerDashboard() {
               {/* PLAYER PROFILE */}
 
               <section id="profile" style={cardStyle}>
-                <h2 style={{
-                  color: gold,
-                  marginTop: "0"
-                }}>
+                <h2 style={{ color: gold, marginTop: "0" }}>
                   👤 MY PLAYER PROFILE
                 </h2>
 
@@ -465,9 +663,6 @@ export default function PlayerDashboard() {
                   marginBottom: "15px",
                   textAlign: "center"
                 }}>
-
-                  {/* PROFILE PICTURE */}
-
                   {player.avatar_url ? (
                     <img
                       src={player.avatar_url}
@@ -628,10 +823,7 @@ export default function PlayerDashboard() {
               {/* GROUP PERFORMANCE */}
 
               <section style={cardStyle}>
-                <h2 style={{
-                  color: gold,
-                  marginTop: "0"
-                }}>
+                <h2 style={{ color: gold, marginTop: "0" }}>
                   🏆 MY GROUP PERFORMANCE
                 </h2>
 
@@ -735,10 +927,7 @@ export default function PlayerDashboard() {
               {/* GROUP POINTS TABLE */}
 
               <section style={cardStyle}>
-                <h2 style={{
-                  color: gold,
-                  marginTop: "0"
-                }}>
+                <h2 style={{ color: gold, marginTop: "0" }}>
                   📊 GROUP POINTS TABLE
                 </h2>
 
@@ -832,10 +1021,7 @@ export default function PlayerDashboard() {
               {/* MATCH FIXTURES */}
 
               <section id="fixtures" style={cardStyle}>
-                <h2 style={{
-                  color: gold,
-                  marginTop: "0"
-                }}>
+                <h2 style={{ color: gold, marginTop: "0" }}>
                   ⚽ MY MATCH FIXTURES
                 </h2>
 
