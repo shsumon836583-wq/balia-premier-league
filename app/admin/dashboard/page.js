@@ -170,6 +170,13 @@ export default function AdminDashboard() {
   const [bannerMessage, setBannerMessage] = useState("");
   const [bannerError, setBannerError] = useState("");
 
+  // NOTIFICATION STATES
+  const [notifications, setNotifications] = useState([]);
+  const [notificationTitle, setNotificationTitle] = useState("");
+  const [notificationContent, setNotificationContent] = useState("");
+  const [notificationPublished, setNotificationPublished] = useState(true);
+  const [notificationSaving, setNotificationSaving] = useState(false);
+
   const items = [
     ["player-approval", "PLAYER APPROVAL"],
     ["registered-players", "REGISTERED PLAYERS"],
@@ -180,7 +187,7 @@ export default function AdminDashboard() {
     ["points-table", "POINTS TABLE"],
     ["season-awards", "🏆 SEASON AWARDS"],
     ["tournament-settings", "TOURNAMENT SETTINGS"],
-    ["announcements", "ANNOUNCEMENTS"],
+    ["notifications-management", "🔔 NOTIFICATIONS MANAGEMENT"],
     ["payments", "PAYMENTS"]
   ];
 
@@ -476,6 +483,137 @@ export default function AdminDashboard() {
     }
   }
 
+  // NOTIFICATION FUNCTIONS
+
+  async function loadNotifications() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/admin/notifications", {
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Notifications load failed");
+      }
+
+      setNotifications(data.notifications || []);
+    } catch (err) {
+      setError(err.message || "Notifications load failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function createNotification(e) {
+    e.preventDefault();
+
+    if (!notificationTitle.trim() || !notificationContent.trim()) {
+      setError("Title and details are required");
+      return;
+    }
+
+    const audience =
+      active === "public-notifications" ? "public" : "players";
+
+    setNotificationSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: notificationTitle.trim(),
+          content: notificationContent.trim(),
+          audience,
+          is_published: notificationPublished
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Notification creation failed");
+      }
+
+      setMessage("Notification created successfully!");
+      setNotificationTitle("");
+      setNotificationContent("");
+      setNotificationPublished(true);
+
+      await loadNotifications();
+    } catch (err) {
+      setError(err.message || "Notification creation failed");
+    } finally {
+      setNotificationSaving(false);
+    }
+  }
+
+  async function toggleNotification(id, published) {
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          is_published: !published
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Notification update failed");
+      }
+
+      setMessage(
+        published
+          ? "Notification unpublished!"
+          : "Notification published successfully!"
+      );
+
+      await loadNotifications();
+    } catch (err) {
+      setError(err.message || "Notification update failed");
+    }
+  }
+
+  async function deleteNotification(id) {
+    if (!window.confirm("Are you sure you want to delete this notification?")) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/notifications", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Notification delete failed");
+      }
+
+      setMessage("Notification deleted successfully!");
+      await loadNotifications();
+    } catch (err) {
+      setError(err.message || "Notification delete failed");
+    }
+  }
+
   useEffect(() => {
     if ([
       "registered-players",
@@ -495,6 +633,13 @@ export default function AdminDashboard() {
       "points-table"
     ].includes(active)) {
       loadFixtures();
+    }
+
+    if ([
+      "public-notifications",
+      "player-notifications"
+    ].includes(active)) {
+      loadNotifications();
     }
   }, [active]);
 
@@ -956,6 +1101,13 @@ export default function AdminDashboard() {
     "rejected-players"
   ].includes(active);
 
+  const notificationAudience =
+    active === "public-notifications" ? "public" : "players";
+
+  const filteredNotifications = notifications.filter(
+    item => item.audience === notificationAudience
+  );
+
   return (
     <main style={{
       minHeight: "100vh",
@@ -1018,7 +1170,11 @@ export default function AdminDashboard() {
         {items.map(([id, name]) => (
           <button
             key={id}
-            onClick={() => setActive(id)}
+            onClick={() => {
+              setActive(id);
+              setError("");
+              setMessage("");
+            }}
             style={{
               padding: "20px 8px",
               background: active === id ? "#d4af37" : "#151515",
@@ -1032,6 +1188,287 @@ export default function AdminDashboard() {
           </button>
         ))}
       </section>
+
+      {/* NOTIFICATION MANAGEMENT MENU */}
+
+      {active === "notifications-management" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <h2 style={{
+            color: "#d4af37",
+            textAlign: "center"
+          }}>
+            🔔 NOTIFICATIONS MANAGEMENT
+          </h2>
+
+          <p style={{ color: "#aaa", textAlign: "center" }}>
+            Select which notification you want to manage.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setActive("public-notifications")}
+            style={{
+              ...goldButton,
+              width: "100%",
+              padding: "18px",
+              marginTop: "15px"
+            }}
+          >
+            🌍 PUBLIC NOTIFICATION MANAGEMENT
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActive("player-notifications")}
+            style={{
+              ...goldButton,
+              width: "100%",
+              padding: "18px",
+              marginTop: "15px"
+            }}
+          >
+            👤 PLAYER NOTIFICATION MANAGEMENT
+          </button>
+        </section>
+      )}
+
+      {/* PUBLIC AND PLAYER NOTIFICATION PAGES */}
+
+      {(active === "public-notifications" ||
+        active === "player-notifications") && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+          <button
+            type="button"
+            onClick={() => {
+              setActive("notifications-management");
+              setError("");
+              setMessage("");
+            }}
+            style={{
+              ...goldButton,
+              width: "100%",
+              marginBottom: "20px"
+            }}
+          >
+            ← BACK TO NOTIFICATION MENU
+          </button>
+
+          <h2 style={{
+            color: "#d4af37",
+            textAlign: "center"
+          }}>
+            {active === "public-notifications"
+              ? "🌍 PUBLIC NOTIFICATIONS"
+              : "👤 PLAYER NOTIFICATIONS"}
+          </h2>
+
+          <p style={{
+            color: "#aaa",
+            textAlign: "center"
+          }}>
+            {active === "public-notifications"
+              ? "These notifications will be visible to everyone."
+              : "These notifications will be visible only in Player Dashboard."}
+          </p>
+
+          <form
+            onSubmit={createNotification}
+            style={cardStyle}
+          >
+            <h3 style={{ color: "#d4af37" }}>
+              CREATE NEW NOTIFICATION
+            </h3>
+
+            <label>Notification Title</label>
+            <input
+              style={inputStyle}
+              type="text"
+              value={notificationTitle}
+              onChange={e => setNotificationTitle(e.target.value)}
+              placeholder="Enter notification title"
+              required
+            />
+
+            <label>Notification Details</label>
+            <textarea
+              style={{
+                ...inputStyle,
+                minHeight: "120px",
+                resize: "vertical"
+              }}
+              value={notificationContent}
+              onChange={e => setNotificationContent(e.target.value)}
+              placeholder="Write notification details..."
+              required
+            />
+
+            <p style={{
+              color: "#d4af37",
+              fontWeight: "bold"
+            }}>
+              Audience: {active === "public-notifications"
+                ? "PUBLIC - EVERYONE"
+                : "PLAYERS ONLY"}
+            </p>
+
+            <label style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              marginBottom: "18px"
+            }}>
+              <input
+                type="checkbox"
+                checked={notificationPublished}
+                onChange={e => setNotificationPublished(e.target.checked)}
+              />
+              Publish immediately
+            </label>
+
+            <button
+              type="submit"
+              disabled={notificationSaving}
+              style={{
+                ...goldButton,
+                width: "100%"
+              }}
+            >
+              {notificationSaving
+                ? "SAVING..."
+                : "CREATE NOTIFICATION"}
+            </button>
+          </form>
+
+          {message && (
+            <p style={{ color: "#4ade80" }}>{message}</p>
+          )}
+
+          {error && (
+            <p style={{ color: "#ff5555" }}>{error}</p>
+          )}
+
+          <hr style={{
+            margin: "25px 0",
+            borderColor: "#80651e"
+          }} />
+
+          <h3 style={{ color: "#d4af37" }}>
+            {active === "public-notifications"
+              ? "PUBLIC NOTIFICATION LIST"
+              : "PLAYER NOTIFICATION LIST"}
+          </h3>
+
+          <button
+            type="button"
+            onClick={loadNotifications}
+            disabled={loading}
+            style={{
+              ...goldButton,
+              width: "100%"
+            }}
+          >
+            {loading ? "LOADING..." : "REFRESH NOTIFICATIONS"}
+          </button>
+
+          {loading && (
+            <p>Loading notifications...</p>
+          )}
+
+          {!loading && filteredNotifications.length === 0 && (
+            <p style={{ color: "#aaa" }}>
+              No notifications found.
+            </p>
+          )}
+
+          {filteredNotifications.map(notification => (
+            <div
+              key={notification.id}
+              style={cardStyle}
+            >
+              <h3 style={{ color: "#d4af37" }}>
+                {notification.title}
+              </h3>
+
+              <p style={{
+                whiteSpace: "pre-wrap",
+                lineHeight: "1.6"
+              }}>
+                {notification.content}
+              </p>
+
+              <p style={{
+                color: "#aaa",
+                fontSize: "12px"
+              }}>
+                Created: {notification.created_at
+                  ? new Date(notification.created_at).toLocaleString()
+                  : "N/A"}
+              </p>
+
+              <p style={{
+                color: notification.is_published
+                  ? "#4ade80"
+                  : "#facc15",
+                fontWeight: "bold"
+              }}>
+                {notification.is_published
+                  ? "✓ PUBLISHED"
+                  : "DRAFT"}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => toggleNotification(
+                  notification.id,
+                  notification.is_published
+                )}
+                style={{
+                  width: "100%",
+                  padding: "12px",
+                  marginBottom: "10px",
+                  background: notification.is_published
+                    ? "#b45309"
+                    : "#15803d",
+                  color: "white",
+                  border: 0,
+                  borderRadius: "6px",
+                  fontWeight: "bold"
+                }}
+              >
+                {notification.is_published
+                  ? "UNPUBLISH"
+                  : "PUBLISH"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => deleteNotification(notification.id)}
+                style={{
+                  width: "100%",
+                  padding: "12px",
+                  background: "#b91c1c",
+                  color: "white",
+                  border: 0,
+                  borderRadius: "6px",
+                  fontWeight: "bold"
+                }}
+              >
+                🗑 DELETE NOTIFICATION
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {isPlayerSection && (
         <section style={{
