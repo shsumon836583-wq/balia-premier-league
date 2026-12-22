@@ -1,5 +1,8 @@
+
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+
+export const runtime = "nodejs";
 
 function normalizePhone(value) {
   let phone = String(value || "").replace(/[\s-]/g, "");
@@ -44,7 +47,7 @@ export async function POST(request) {
       },
     });
 
-    // Find the registered player.
+    // Find registered player.
     const { data: player, error: playerError } = await supabase
       .from("players")
       .select("id, phone_number, auth_user_id, status, payment_status")
@@ -60,20 +63,21 @@ export async function POST(request) {
       );
     }
 
-    // Give the same response whether the account exists or not.
+    // Same response whether the account exists or not.
     if (
       player &&
       player.auth_user_id &&
       player.status === "approved" &&
       player.payment_status === "approved"
     ) {
-      // Avoid creating multiple pending requests for the same player.
-      const { data: existingRequest, error: existingError } = await supabase
-        .from("password_reset_requests")
-        .select("id")
-        .eq("player_id", player.id)
-        .eq("status", "pending")
-        .maybeSingle();
+      // Check for an existing pending request.
+      const { data: existingRequest, error: existingError } =
+        await supabase
+          .from("password_reset_requests")
+          .select("id")
+          .eq("player_id", player.id)
+          .eq("status", "pending")
+          .maybeSingle();
 
       if (existingError) {
         console.error("Password reset request lookup error:", existingError);
@@ -93,7 +97,8 @@ export async function POST(request) {
             status: "pending",
           });
 
-        if (insertError) {
+        // Ignore duplicate pending request error.
+        if (insertError && insertError.code !== "23505") {
           console.error("Password reset request insert error:", insertError);
 
           return NextResponse.json(
