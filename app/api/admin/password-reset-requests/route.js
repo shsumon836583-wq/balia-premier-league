@@ -1,42 +1,46 @@
 
-import { createHmac, timingSafeEqual } from "crypto";
 import { createClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import { createHmac, timingSafeEqual } from "crypto";
 
 export const runtime = "nodejs";
 
 function verifyAdmin(request) {
-  const cookie = request.headers.get("cookie") || "";
-
-  const token = cookie
-    .split(";")
-    .map(item => item.trim())
-    .find(item => item.startsWith("bpl_admin_session="))
-    ?.split("=")[1];
-
-  if (!token) return false;
-
-  const parts = token.split(".");
-  if (parts.length !== 2) return false;
-
-  const [payload, signature] = parts;
-  const secret = process.env.ADMIN_SESSION_SECRET;
-
-  if (!secret) return false;
-
-  const expected = createHmac("sha256", secret)
-    .update(payload)
-    .digest("base64url");
-
-  const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
-
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return false;
-  }
-
   try {
+    const cookie = request.headers.get("cookie") || "";
+
+    const token = cookie
+      .split(";")
+      .map(item => item.trim())
+      .find(item => item.startsWith("bpl_admin_session="))
+      ?.split("=")[1];
+
+    if (!token) return false;
+
+    const parts = token.split(".");
+    if (parts.length !== 2) return false;
+
+    const [payload, signature] = parts;
+    const secret = process.env.ADMIN_SESSION_SECRET;
+
+    if (!secret || !signature) return false;
+
+    const expectedSignature = createHmac("sha256", secret)
+      .update(payload)
+      .digest("hex");
+
+    const expectedBuffer = Buffer.from(expectedSignature, "hex");
+    const actualBuffer = Buffer.from(signature, "hex");
+
+    if (
+      expectedBuffer.length !== actualBuffer.length ||
+      !timingSafeEqual(expectedBuffer, actualBuffer)
+    ) {
+      return false;
+    }
+
     const data = JSON.parse(
-      Buffer.from(payload, "base64url").toString()
+      Buffer.from(payload, "base64url").toString("utf8")
     );
 
     return (
@@ -48,14 +52,14 @@ function verifyAdmin(request) {
   }
 }
 
-function getConfig() {
-  return {
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    key: process.env.SUPABASE_SERVICE_ROLE_KEY
-  };
-}
+function getSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-function getAdminClient(url, key) {
+  if (!url || !key) {
+    throw new Error("Supabase environment variables missing.");
+  }
+
   return createClient(url, key, {
     auth: {
       autoRefreshToken: false,
@@ -64,280 +68,194 @@ function getAdminClient(url, key) {
   });
 }
 
-// ADMIN: VIEW PASSWORD RESET REQUESTS
+// ADMIN: LOAD PASSWORD RESET REQUESTS
 export async function GET(request) {
+  if (!verifyAdmin(request)) {
+    return NextResponse.json(
+      { message: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
   try {
-    if (!verifyAdmin(request)) {
-      return Response.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    const supabase = getSupabase();
 
-    const { url, key } = getConfig();
+    const { data, error } = await supabase
+      .from("password_reset_requests")
+      .select(`
+        id,
+        player_id,
+        phone_number,
+        status,
+        created_at,
+        players (
+          player_name,
+          phone_number,
+          auth_user_id
+        )
+      `)
+      .order("created_at", { ascending: false });
 
-    if (!url || !key) {
-      return Response.json(
-        { message: "Supabase configuration missing" },
+    if (error) {
+      console.error("Password reset requests error:", error);
+      return NextResponse.json(
+        { message: "Could not load password reset requests." },
         { status: 500 }
       );
     }
 
-    const response = await fetch(
-      `${url}/rest/v1/password_reset_requests?select=id,player_id,phone_number,status,created_at,reviewed_at,admin_note&order=created_at.desc`,
-      {
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`
-        },
-        cache: "no-store"
-      }
-    );
+    const requests = (data || []).map(item => ({
+      id: item.id,
+      player_id: item.player_id,
+      player_name: item.players?.player_name || "Unknown Player",
+      phone_number: item.phone_number,
+      status: item.status,
+      created_at: item.created_at
+    }));
 
-    const requests = await response.json();
-
-    if (!response.ok) {
-      return Response.json(
-        { message: "Could not load reset requests", details: requests },
-        { status: response.status }
-      );
-    }
-
-    return Response.json({
-      success: true,
-      requests: requests || []
-    });
-
+    return NextResponse.json({ requests });
   } catch (error) {
-    console.error("Password reset requests GET error:", error);
+    console.error("Admin password reset GET error:", error);
 
-    return Response.json(
-      { message: "Server error" },
+    return NextResponse.json(
+      { message: "Server error." },
       { status: 500 }
     );
   }
 }
 
-// ADMIN: RESET PLAYER PASSWORD OR REJECT REQUEST
+// ADMIN: APPROVE OR REJECT REQUEST
 export async function PATCH(request) {
-  try {
-    if (!verifyAdmin(request)) {
-      return Response.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+  if (!verifyAdmin(request)) {
+    return NextResponse.json(
+      { message: "Unauthorized" },
+      { status: 401 }
+    );
+  }
 
+  try {
     const body = await request.json();
 
-    const requestId = body.request_id;
-    const action = body.action;
-    const newPassword = body.new_password;
+    const { id, action, new_password } = body;
 
-    if (!requestId) {
-      return Response.json(
-        { message: "Request ID is required" },
-        { status: 400 }
-      );
-    }
-
-    if (!["reset", "reject"].includes(action)) {
-      return Response.json(
-        { message: "Invalid action" },
+    if (!id || !["approve", "reject"].includes(action)) {
+      return NextResponse.json(
+        { message: "Invalid request." },
         { status: 400 }
       );
     }
 
     if (
-      action === "reset" &&
-      (typeof newPassword !== "string" || newPassword.length < 8)
+      action === "approve" &&
+      (
+        typeof new_password !== "string" ||
+        new_password.length < 8 ||
+        new_password.length > 72
+      )
     ) {
-      return Response.json(
-        { message: "নতুন Password কমপক্ষে ৮ অক্ষরের হতে হবে।" },
+      return NextResponse.json(
+        { message: "Password must be between 8 and 72 characters." },
         { status: 400 }
       );
     }
 
-    if (action === "reset" && newPassword.length > 72) {
-      return Response.json(
-        { message: "Password খুব বড়। সর্বোচ্চ ৭২ অক্ষর ব্যবহার করুন।" },
-        { status: 400 }
-      );
-    }
+    const supabase = getSupabase();
 
-    const { url, key } = getConfig();
+    const { data: resetRequest, error: requestError } = await supabase
+      .from("password_reset_requests")
+      .select(`
+        id,
+        player_id,
+        status,
+        players (
+          player_name,
+          auth_user_id,
+          status,
+          payment_status
+        )
+      `)
+      .eq("id", id)
+      .maybeSingle();
 
-    if (!url || !key) {
-      return Response.json(
-        { message: "Supabase configuration missing" },
-        { status: 500 }
-      );
-    }
-
-    // Find the pending reset request.
-    const requestResponse = await fetch(
-      `${url}/rest/v1/password_reset_requests?id=eq.${encodeURIComponent(requestId)}&status=eq.pending&select=*`,
-      {
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`
-        },
-        cache: "no-store"
-      }
-    );
-
-    const requestData = await requestResponse.json();
-
-    if (!requestResponse.ok) {
-      return Response.json(
-        { message: "Could not verify request" },
-        { status: 500 }
-      );
-    }
-
-    if (!requestData || requestData.length === 0) {
-      return Response.json(
-        { message: "Pending request not found or already processed" },
+    if (requestError || !resetRequest) {
+      return NextResponse.json(
+        { message: "Password reset request not found." },
         { status: 404 }
       );
     }
 
-    const resetRequest = requestData[0];
-
-    if (action === "reject") {
-      const rejectResponse = await fetch(
-        `${url}/rest/v1/password_reset_requests?id=eq.${encodeURIComponent(requestId)}&status=eq.pending`,
-        {
-          method: "PATCH",
-          headers: {
-            apikey: key,
-            Authorization: `Bearer ${key}`,
-            "Content-Type": "application/json",
-            Prefer: "return=representation"
-          },
-          body: JSON.stringify({
-            status: "rejected",
-            reviewed_at: new Date().toISOString(),
-            admin_note: "Rejected by admin"
-          }),
-          cache: "no-store"
-        }
+    if (resetRequest.status !== "pending") {
+      return NextResponse.json(
+        { message: "This request has already been reviewed." },
+        { status: 400 }
       );
+    }
 
-      const rejectedData = await rejectResponse.json();
+    if (action === "approve") {
+      const player = resetRequest.players;
 
-      if (!rejectResponse.ok || !rejectedData?.length) {
-        return Response.json(
-          { message: "Could not reject request" },
-          { status: 500 }
+      if (
+        !player?.auth_user_id ||
+        player.status !== "approved" ||
+        player.payment_status !== "approved"
+      ) {
+        return NextResponse.json(
+          { message: "Player is not eligible for password reset." },
+          { status: 400 }
         );
       }
 
-      return Response.json({
-        success: true,
-        message: "Password reset request rejected."
-      });
-    }
+      // Change password through Supabase Auth.
+      const { error: passwordError } =
+        await supabase.auth.admin.updateUserById(
+          player.auth_user_id,
+          { password: new_password }
+        );
 
-    // Find the player's Auth user ID.
-    const playerResponse = await fetch(
-      `${url}/rest/v1/players?id=eq.${encodeURIComponent(resetRequest.player_id)}&select=id,phone_number,auth_user_id,status,payment_status`,
-      {
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`
-        },
-        cache: "no-store"
+      if (passwordError) {
+        console.error("Password update error:", passwordError);
+
+        return NextResponse.json(
+          { message: "Could not update player password." },
+          { status: 500 }
+        );
       }
-    );
-
-    const players = await playerResponse.json();
-
-    if (!playerResponse.ok || !players?.length) {
-      return Response.json(
-        { message: "Player account not found" },
-        { status: 404 }
-      );
     }
 
-    const player = players[0];
+    const { error: updateError } = await supabase
+      .from("password_reset_requests")
+      .update({
+        status: action === "approve" ? "approved" : "rejected",
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: process.env.ADMIN_USERNAME || "admin"
+      })
+      .eq("id", id)
+      .eq("status", "pending");
 
-    if (
-      !player.auth_user_id ||
-      player.status !== "approved" ||
-      player.payment_status !== "approved"
-    ) {
-      return Response.json(
-        { message: "Player account is not eligible for password reset" },
-        { status: 400 }
-      );
-    }
+    if (updateError) {
+      console.error("Reset request status update error:", updateError);
 
-    // Update password securely through Supabase Auth Admin.
-    const supabase = getAdminClient(url, key);
-
-    const { error: passwordError } =
-      await supabase.auth.admin.updateUserById(
-        player.auth_user_id,
-        { password: newPassword }
-      );
-
-    if (passwordError) {
-      console.error("Password update error:", passwordError);
-
-      return Response.json(
-        { message: "Password update failed" },
+      return NextResponse.json(
+        {
+          message: action === "approve"
+            ? "Password changed, but request status could not be updated. Please check this request."
+            : "Could not update request status."
+        },
         { status: 500 }
       );
     }
 
-    // Mark request completed only after password update succeeds.
-    const completeResponse = await fetch(
-      `${url}/rest/v1/password_reset_requests?id=eq.${encodeURIComponent(requestId)}&status=eq.pending`,
-      {
-        method: "PATCH",
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-          Prefer: "return=representation"
-        },
-        body: JSON.stringify({
-          status: "completed",
-          reviewed_at: new Date().toISOString(),
-          admin_note: "Password reset completed by admin"
-        }),
-        cache: "no-store"
-      }
-    );
-
-    const completedData = await completeResponse.json();
-
-    if (!completeResponse.ok || !completedData?.length) {
-      console.error(
-        "Password changed but request status update failed:",
-        completedData
-      );
-
-      return Response.json(
-        {
-          success: true,
-          warning: "Password changed, but request status could not be updated. Please check the request."
-        },
-        { status: 200 }
-      );
-    }
-
-    return Response.json({
+    return NextResponse.json({
       success: true,
-      message: "Player password reset successfully."
+      message: action === "approve"
+        ? "Player password updated successfully!"
+        : "Password reset request rejected successfully."
     });
-
   } catch (error) {
-    console.error("Password reset admin PATCH error:", error);
+    console.error("Admin password reset PATCH error:", error);
 
-    return Response.json(
-      { message: "Server error" },
+    return NextResponse.json(
+      { message: "Server error." },
       { status: 500 }
     );
   }
