@@ -14,17 +14,16 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from("announcements")
-      .select("id, title, content, created_at")
-      .order("created_at", { ascending: false });
+      .select("id, title, content, created_at, published_at")
+      .eq("audience", "public")
+      .eq("is_published", true)
+      .order("published_at", { ascending: false });
 
     if (error) {
       console.error("Public notifications error:", error);
 
       return NextResponse.json(
-        {
-          error: "Notifications load failed",
-          details: error.message
-        },
+        { error: "Notifications load failed" },
         { status: 500 }
       );
     }
@@ -33,7 +32,7 @@ export async function GET() {
       id: item.id,
       title: item.title,
       message: item.content,
-      created_at: item.created_at,
+      created_at: item.published_at || item.created_at,
     }));
 
     return NextResponse.json(
@@ -44,13 +43,11 @@ export async function GET() {
         },
       }
     );
-
   } catch (error) {
+    console.error("Notifications server error:", error);
+
     return NextResponse.json(
-      {
-        error: "Server error",
-        details: error.message
-      },
+      { error: "Server error" },
       { status: 500 }
     );
   }
