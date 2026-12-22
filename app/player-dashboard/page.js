@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useRef } from "react";
@@ -26,7 +27,14 @@ export default function PlayerDashboard() {
   const [notificationLoading, setNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
 
+  const [readNotificationIds, setReadNotificationIds] = useState([]);
+  const [readStateLoaded, setReadStateLoaded] = useState(false);
+
   const gold = "#d4af37";
+
+  const unreadCount = notifications.filter(
+    (item) => !readNotificationIds.includes(item.id)
+  ).length;
 
   useEffect(() => {
     async function loadDashboard() {
@@ -63,6 +71,24 @@ export default function PlayerDashboard() {
     loadDashboard();
   }, [router]);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(
+        "bpl_player_read_notifications"
+      );
+
+      const parsed = saved ? JSON.parse(saved) : [];
+
+      setReadNotificationIds(
+        Array.isArray(parsed) ? parsed : []
+      );
+    } catch {
+      setReadNotificationIds([]);
+    } finally {
+      setReadStateLoaded(true);
+    }
+  }, []);
+
   async function loadNotifications() {
     setNotificationLoading(true);
     setNotificationError("");
@@ -92,6 +118,35 @@ export default function PlayerDashboard() {
     } finally {
       setNotificationLoading(false);
     }
+  }
+
+  function markNotificationAsRead(id) {
+    const updated = [
+      ...new Set([...readNotificationIds, id])
+    ];
+
+    setReadNotificationIds(updated);
+
+    localStorage.setItem(
+      "bpl_player_read_notifications",
+      JSON.stringify(updated)
+    );
+  }
+
+  function markAllNotificationsAsRead() {
+    const updated = [
+      ...new Set([
+        ...readNotificationIds,
+        ...notifications.map((item) => item.id)
+      ])
+    ];
+
+    setReadNotificationIds(updated);
+
+    localStorage.setItem(
+      "bpl_player_read_notifications",
+      JSON.stringify(updated)
+    );
   }
 
   function openNotifications() {
@@ -418,9 +473,33 @@ export default function PlayerDashboard() {
               }}
             >
               <span style={{ fontSize: "21px" }}>{icon}</span>
+
               {label}
+
+              {section === "notifications" && unreadCount > 0 && (
+                <span style={{
+                  marginLeft: "auto",
+                  background: "#dc2626",
+                  color: "white",
+                  minWidth: "25px",
+                  height: "25px",
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "12px",
+                  fontWeight: "bold",
+                  padding: "0 5px"
+                }}>
+                  {unreadCount}
+                </span>
+              )}
+
               <span style={{
-                marginLeft: "auto",
+                marginLeft:
+                  section === "notifications" && unreadCount > 0
+                    ? "5px"
+                    : "auto",
                 color: gold
               }}>
                 ›
@@ -469,6 +548,46 @@ export default function PlayerDashboard() {
           }}>
             BALIA PREMIER LEAGUE • OFFICIAL UPDATES
           </p>
+
+          {readStateLoaded && (
+            <div style={{
+              textAlign: "center",
+              marginBottom: "18px"
+            }}>
+              <span style={{
+                display: "inline-block",
+                background: unreadCount > 0
+                  ? "#7f1d1d"
+                  : "#14532d",
+                color: "white",
+                padding: "9px 18px",
+                borderRadius: "25px",
+                fontWeight: "bold",
+                fontSize: "13px"
+              }}>
+                🔔 UNREAD NOTIFICATIONS: {unreadCount}
+              </span>
+
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAllNotificationsAsRead}
+                  style={{
+                    display: "block",
+                    margin: "12px auto 0",
+                    padding: "10px 16px",
+                    background: gold,
+                    color: "#080808",
+                    border: "none",
+                    borderRadius: "8px",
+                    fontWeight: "bold",
+                    cursor: "pointer"
+                  }}
+                >
+                  ✓ MARK ALL AS READ
+                </button>
+              )}
+            </div>
+          )}
 
           <button
             onClick={loadNotifications}
@@ -523,75 +642,128 @@ export default function PlayerDashboard() {
             )}
 
           {!notificationLoading &&
-            notifications.map((item) => (
-              <article
-                key={item.id}
-                style={{
-                  background: "#211b0e",
-                  border: "1px solid #70591c",
-                  borderRadius: "12px",
-                  padding: "16px",
-                  marginBottom: "14px"
-                }}
-              >
-                <div style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: "8px",
-                  flexWrap: "wrap",
-                  marginBottom: "10px"
-                }}>
-                  <span style={{
-                    background: item.audience === "players"
-                      ? "#263c66"
-                      : "#17452b",
-                    color: item.audience === "players"
-                      ? "#93c5fd"
-                      : "#86efac",
-                    padding: "6px 10px",
-                    borderRadius: "20px",
-                    fontSize: "10px",
-                    fontWeight: "bold"
+            !notificationError &&
+            notifications.map((item) => {
+              const isRead = readNotificationIds.includes(item.id);
+
+              return (
+                <article
+                  key={item.id}
+                  style={{
+                    background: "#211b0e",
+                    border: isRead
+                      ? "1px solid #444"
+                      : "1px solid #d4af37",
+                    borderRadius: "12px",
+                    padding: "16px",
+                    marginBottom: "14px"
+                  }}
+                >
+                  <div style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                    marginBottom: "10px"
                   }}>
-                    {item.audience === "players"
-                      ? "👤 PLAYER NOTICE"
-                      : "🌍 PUBLIC NOTICE"}
-                  </span>
+                    <span style={{
+                      background: item.audience === "players"
+                        ? "#263c66"
+                        : "#17452b",
+                      color: item.audience === "players"
+                        ? "#93c5fd"
+                        : "#86efac",
+                      padding: "6px 10px",
+                      borderRadius: "20px",
+                      fontSize: "10px",
+                      fontWeight: "bold"
+                    }}>
+                      {item.audience === "players"
+                        ? "👤 PLAYER NOTICE"
+                        : "🌍 PUBLIC NOTICE"}
+                    </span>
 
-                  <span style={{
-                    color: "#999",
-                    fontSize: "10px"
+                    <div style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px"
+                    }}>
+                      {!isRead ? (
+                        <span style={{
+                          background: "#dc2626",
+                          color: "white",
+                          padding: "5px 9px",
+                          borderRadius: "20px",
+                          fontSize: "10px",
+                          fontWeight: "bold"
+                        }}>
+                          NEW
+                        </span>
+                      ) : (
+                        <span style={{
+                          color: "#4ade80",
+                          fontSize: "11px",
+                          fontWeight: "bold"
+                        }}>
+                          ✓ READ
+                        </span>
+                      )}
+                    </div>
+
+                    <span style={{
+                      color: "#999",
+                      fontSize: "10px"
+                    }}>
+                      {item.created_at
+                        ? new Date(item.created_at).toLocaleString("en-BD", {
+                            dateStyle: "medium",
+                            timeStyle: "short"
+                          })
+                        : ""}
+                    </span>
+                  </div>
+
+                  <h3 style={{
+                    color: gold,
+                    margin: "10px 0",
+                    fontSize: "18px"
                   }}>
-                    {item.created_at
-                      ? new Date(item.created_at).toLocaleString("en-BD", {
-                          dateStyle: "medium",
-                          timeStyle: "short"
-                        })
-                      : ""}
-                  </span>
-                </div>
+                    {item.title}
+                  </h3>
 
-                <h3 style={{
-                  color: gold,
-                  margin: "10px 0",
-                  fontSize: "18px"
-                }}>
-                  {item.title}
-                </h3>
+                  <p style={{
+                    color: "#ddd",
+                    fontSize: "14px",
+                    lineHeight: "1.7",
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    marginBottom: "0"
+                  }}>
+                    {item.message}
+                  </p>
 
-                <p style={{
-                  color: "#ddd",
-                  fontSize: "14px",
-                  lineHeight: "1.7",
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  marginBottom: "0"
-                }}>
-                  {item.message}
-                </p>
-              </article>
-            ))}
+                  {!isRead && (
+                    <button
+                      onClick={() => markNotificationAsRead(item.id)}
+                      style={{
+                        marginTop: "15px",
+                        background: gold,
+                        color: "#080808",
+                        border: "none",
+                        borderRadius: "8px",
+                        padding: "10px 15px",
+                        fontWeight: "bold",
+                        fontSize: "12px",
+                        cursor: "pointer"
+                      }}
+                    >
+                      ✓ MARK AS READ
+                    </button>
+                  )}
+                </article>
+              );
+            })}
         </section>
 
       ) : (
