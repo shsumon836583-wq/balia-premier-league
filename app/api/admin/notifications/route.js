@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createHmac, timingSafeEqual } from "crypto";
@@ -14,13 +15,18 @@ function verifyAdmin(request) {
     const [payload, signature] = token.split(".");
     if (!payload || !signature) return false;
 
-    const expected = createHmac(
-      "sha256",
-      process.env.ADMIN_SESSION_SECRET
-    ).update(payload).digest("hex");
+    const secret = process.env.ADMIN_SESSION_SECRET;
+    const adminUser = process.env.ADMIN_USERNAME;
 
-    const a = Buffer.from(signature, "hex");
-    const b = Buffer.from(expected, "hex");
+    if (!secret || !adminUser) return false;
+
+    // Must match the login API: base64url
+    const expected = createHmac("sha256", secret)
+      .update(payload)
+      .digest("base64url");
+
+    const a = Buffer.from(signature, "base64url");
+    const b = Buffer.from(expected, "base64url");
 
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
       return false;
@@ -31,7 +37,8 @@ function verifyAdmin(request) {
     );
 
     return (
-      data.username === process.env.ADMIN_USERNAME &&
+      data.username === adminUser &&
+      typeof data.exp === "number" &&
       data.exp > Date.now()
     );
   } catch {
@@ -56,9 +63,7 @@ export async function GET(request) {
   }
 
   try {
-    const supabase = getSupabase();
-
-    const { data, error } = await supabase
+    const { data, error } = await getSupabase()
       .from("announcements")
       .select("*")
       .order("created_at", { ascending: false });
@@ -69,7 +74,7 @@ export async function GET(request) {
       notifications: data || []
     });
   } catch (error) {
-    console.error(error);
+    console.error("Notification GET error:", error);
 
     return NextResponse.json(
       { message: "Notifications load failed" },
@@ -109,16 +114,16 @@ export async function POST(request) {
       );
     }
 
-    const supabase = getSupabase();
-
-    const { data, error } = await supabase
+    const { data, error } = await getSupabase()
       .from("announcements")
       .insert({
         title,
         content,
         audience,
         is_published: isPublished,
-        published_at: isPublished ? new Date().toISOString() : null
+        published_at: isPublished
+          ? new Date().toISOString()
+          : null
       })
       .select()
       .single();
@@ -130,7 +135,7 @@ export async function POST(request) {
       notification: data
     });
   } catch (error) {
-    console.error(error);
+    console.error("Notification POST error:", error);
 
     return NextResponse.json(
       { message: "Notification creation failed" },
@@ -158,9 +163,7 @@ export async function PATCH(request) {
       );
     }
 
-    const supabase = getSupabase();
-
-    const { data, error } = await supabase
+    const { data, error } = await getSupabase()
       .from("announcements")
       .update({
         is_published,
@@ -179,7 +182,7 @@ export async function PATCH(request) {
       notification: data
     });
   } catch (error) {
-    console.error(error);
+    console.error("Notification PATCH error:", error);
 
     return NextResponse.json(
       { message: "Notification update failed" },
@@ -207,9 +210,7 @@ export async function DELETE(request) {
       );
     }
 
-    const supabase = getSupabase();
-
-    const { error } = await supabase
+    const { error } = await getSupabase()
       .from("announcements")
       .delete()
       .eq("id", id);
@@ -220,7 +221,7 @@ export async function DELETE(request) {
       message: "Notification deleted successfully"
     });
   } catch (error) {
-    console.error(error);
+    console.error("Notification DELETE error:", error);
 
     return NextResponse.json(
       { message: "Notification delete failed" },
