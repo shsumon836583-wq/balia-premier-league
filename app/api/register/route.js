@@ -5,21 +5,29 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  }
-);
-
 export async function POST(request) {
   let createdUserId = null;
+  let supabase = null;
 
   try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      console.error("Supabase environment variables are missing.");
+      return NextResponse.json(
+        { error: "সার্ভার কনফিগারেশন সমস্যা। অ্যাডমিনকে জানান।" },
+        { status: 500 }
+      );
+    }
+
+    supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    });
+
     const body = await request.json();
 
     const {
@@ -33,7 +41,6 @@ export async function POST(request) {
       password,
     } = body;
 
-    // Required field validation
     if (
       !player_name ||
       !district ||
@@ -50,7 +57,6 @@ export async function POST(request) {
       );
     }
 
-    // Password validation
     if (String(password).length < 8) {
       return NextResponse.json(
         { error: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।" },
@@ -58,7 +64,6 @@ export async function POST(request) {
       );
     }
 
-    // Payment method validation
     if (!["bKash", "Nagad"].includes(payment_method)) {
       return NextResponse.json(
         { error: "সঠিক পেমেন্ট মাধ্যম নির্বাচন করুন।" },
@@ -66,8 +71,9 @@ export async function POST(request) {
       );
     }
 
-    // Normalize Bangladesh phone number
-    let phone = String(phone_number).trim().replace(/[\s-]/g, "");
+    let phone = String(phone_number)
+      .trim()
+      .replace(/[\s-]/g, "");
 
     if (phone.startsWith("+880")) {
       phone = "0" + phone.slice(4);
@@ -82,7 +88,6 @@ export async function POST(request) {
       );
     }
 
-    // Check duplicate phone number
     const { data: existingPlayer, error: checkError } =
       await supabase
         .from("players")
@@ -105,7 +110,6 @@ export async function POST(request) {
       );
     }
 
-    // Create Supabase Auth user
     const email = `${phone}@bpl-player.com`;
 
     const { data: authData, error: authError } =
@@ -125,7 +129,6 @@ export async function POST(request) {
 
     createdUserId = authData.user.id;
 
-    // Insert player information
     const { data: playerData, error: insertError } =
       await supabase
         .from("players")
@@ -148,7 +151,6 @@ export async function POST(request) {
     if (insertError) {
       console.error("Player insert error:", insertError);
 
-      // Rollback Auth user if player insert fails
       await supabase.auth.admin.deleteUser(createdUserId);
       createdUserId = null;
 
@@ -169,8 +171,12 @@ export async function POST(request) {
   } catch (error) {
     console.error("Registration API error:", error);
 
-    if (createdUserId) {
-      await supabase.auth.admin.deleteUser(createdUserId);
+    if (createdUserId && supabase) {
+      try {
+        await supabase.auth.admin.deleteUser(createdUserId);
+      } catch (cleanupError) {
+        console.error("User cleanup error:", cleanupError);
+      }
     }
 
     return NextResponse.json(
