@@ -7,28 +7,19 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !serviceKey) {
-      return NextResponse.json(
-        {
-          error: "Supabase Environment Variable Missing",
-          details: "Check NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY"
-        },
-        { status: 500 }
-      );
-    }
-
-    const supabase = createClient(supabaseUrl, serviceKey);
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
 
     const { data, error } = await supabase
       .from("announcements")
-      .select("id, title, body, created_at, published_at")
-      .eq("is_published", true)
-      .order("published_at", { ascending: false });
+      .select("id, title, content, created_at")
+      .order("created_at", { ascending: false });
 
     if (error) {
+      console.error("Public notifications error:", error);
+
       return NextResponse.json(
         {
           error: "Notifications load failed",
@@ -41,8 +32,8 @@ export async function GET() {
     const notifications = (data || []).map((item) => ({
       id: item.id,
       title: item.title,
-      message: item.body,
-      created_at: item.published_at || item.created_at,
+      message: item.content,
+      created_at: item.created_at,
     }));
 
     return NextResponse.json(
@@ -53,6 +44,7 @@ export async function GET() {
         },
       }
     );
+
   } catch (error) {
     return NextResponse.json(
       {
