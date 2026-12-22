@@ -1,11 +1,10 @@
+
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export default function ForgotPasswordPage() {
-  const router = useRouter();
-
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -17,23 +16,28 @@ export default function ForgotPasswordPage() {
     setMessage("");
     setError("");
 
-    if (!phone.trim()) {
-      setError("আপনার রেজিস্টার করা ফোন নম্বর লিখুন।");
+    const cleanPhone = phone.replace(/[\s-]/g, "");
+
+    if (!/^(\+880|880|0)?1[3-9]\d{8}$/.test(cleanPhone)) {
+      setError("সঠিক বাংলাদেশি ফোন নম্বর লিখুন।");
       return;
     }
 
     setLoading(true);
 
     try {
-      const response = await fetch("/api/player-password-reset/request", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          phone_number: phone.trim(),
-        }),
-      });
+      const response = await fetch(
+        "/api/player-password-reset/request",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            phone_number: cleanPhone,
+          }),
+        }
+      );
 
       const data = await response.json();
 
@@ -43,8 +47,9 @@ export default function ForgotPasswordPage() {
 
       setMessage(
         data.message ||
-          "আপনার Password Reset Request গ্রহণ করা হয়েছে। Admin যাচাই করে ব্যবস্থা নেবেন।"
+          "আপনার Request গ্রহণ করা হয়েছে। Admin যাচাই করে ব্যবস্থা নেবেন।"
       );
+
       setPhone("");
     } catch (err) {
       setError(err.message || "সমস্যা হয়েছে। আবার চেষ্টা করুন।");
@@ -54,73 +59,73 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#080b14] flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="bg-[#111827] border border-yellow-500/30 rounded-2xl p-6 sm:p-8 shadow-2xl">
-          <div className="text-center mb-7">
-            <h1 className="text-3xl font-black text-yellow-400">
-              BPL
-            </h1>
+    <main className="min-h-screen bg-[#080d18] flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-2xl border border-yellow-500/30 bg-[#111827] p-7 shadow-2xl">
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-black text-yellow-400">
+            BPL
+          </h1>
 
-            <h2 className="text-xl font-bold text-white mt-3">
-              FORGOT PASSWORD?
-            </h2>
+          <h2 className="mt-3 text-2xl font-bold text-white">
+            Forgot Password?
+          </h2>
 
-            <p className="text-gray-400 text-sm mt-3 leading-6">
-              আপনার রেজিস্টার করা ফোন নম্বর দিয়ে Password Reset Request পাঠান।
-              Admin যাচাই করে আপনার Password Reset করে দেবেন।
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
-                Registered Phone Number
-              </label>
-
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="আপনার রেজিস্টার করা ফোন নম্বর"
-                className="w-full bg-[#080b14] border border-gray-700 rounded-xl px-4 py-3 text-white outline-none focus:border-yellow-400"
-                required
-                disabled={loading}
-              />
-            </div>
-
-            {error && (
-              <div className="bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg p-3 text-sm">
-                {error}
-              </div>
-            )}
-
-            {message && (
-              <div className="bg-green-500/10 border border-green-500/30 text-green-400 rounded-lg p-3 text-sm leading-6">
-                {message}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 text-black font-black py-3 rounded-xl transition"
-            >
-              {loading ? "SENDING REQUEST..." : "SEND RESET REQUEST"}
-            </button>
-          </form>
-
-          <button
-            onClick={() => router.push("/player-login")}
-            className="w-full mt-5 text-gray-400 hover:text-yellow-400 text-sm font-semibold"
-          >
-            ← BACK TO PLAYER LOGIN
-          </button>
-
-          <p className="text-center text-gray-600 text-xs mt-7">
-            Balia Premier League • Player Account Recovery
+          <p className="mt-3 text-sm leading-6 text-gray-400">
+            আপনার রেজিস্টার করা মোবাইল নম্বর লিখে Password Reset Request পাঠান।
+            Admin যাচাই করে আপনার নতুন Password সেট করবেন।
           </p>
         </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-gray-300">
+              Registered Phone Number
+            </label>
+
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="01XXXXXXXXX"
+              required
+              maxLength={14}
+              className="w-full rounded-xl border border-gray-600 bg-[#080d18] px-4 py-3 text-white outline-none focus:border-yellow-400"
+            />
+          </div>
+
+          {error && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
+              {error}
+            </div>
+          )}
+
+          {message && (
+            <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-sm leading-6 text-green-400">
+              {message}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-yellow-400 py-3 font-bold text-black transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "SENDING REQUEST..." : "SUBMIT REQUEST"}
+          </button>
+        </form>
+
+        <div className="mt-7 text-center">
+          <Link
+            href="/player-login"
+            className="text-sm font-semibold text-yellow-400 hover:text-yellow-300"
+          >
+            ← Back to Player Login
+          </Link>
+        </div>
+
+        <p className="mt-6 text-center text-xs text-gray-500">
+          Balia Premier League • Player Support
+        </p>
       </div>
     </main>
   );
