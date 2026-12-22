@@ -27,10 +27,10 @@ function verifyAdmin(request) {
 
     const expectedSignature = createHmac("sha256", secret)
       .update(payload)
-      .digest("hex");
+      .digest("base64url");
 
-    const expectedBuffer = Buffer.from(expectedSignature, "hex");
-    const actualBuffer = Buffer.from(signature, "hex");
+    const expectedBuffer = Buffer.from(expectedSignature);
+    const actualBuffer = Buffer.from(signature);
 
     if (
       expectedBuffer.length !== actualBuffer.length ||
@@ -98,6 +98,7 @@ export async function GET(request) {
 
     if (error) {
       console.error("Password reset requests error:", error);
+
       return NextResponse.json(
         { message: "Could not load password reset requests." },
         { status: 500 }
@@ -108,12 +109,13 @@ export async function GET(request) {
       id: item.id,
       player_id: item.player_id,
       player_name: item.players?.player_name || "Unknown Player",
-      phone_number: item.phone_number,
+      phone_number: item.phone_number || item.players?.phone_number || "",
       status: item.status,
       created_at: item.created_at
     }));
 
     return NextResponse.json({ requests });
+
   } catch (error) {
     console.error("Admin password reset GET error:", error);
 
@@ -124,7 +126,7 @@ export async function GET(request) {
   }
 }
 
-// ADMIN: APPROVE OR REJECT REQUEST
+// ADMIN: RESET PASSWORD OR REJECT REQUEST
 export async function PATCH(request) {
   if (!verifyAdmin(request)) {
     return NextResponse.json(
@@ -136,9 +138,9 @@ export async function PATCH(request) {
   try {
     const body = await request.json();
 
-    const { id, action, new_password } = body;
+    const { request_id, action, new_password } = body;
 
-    if (!id || !["approve", "reject"].includes(action)) {
+    if (!request_id || !["reset", "reject"].includes(action)) {
       return NextResponse.json(
         { message: "Invalid request." },
         { status: 400 }
@@ -146,7 +148,7 @@ export async function PATCH(request) {
     }
 
     if (
-      action === "approve" &&
+      action === "reset" &&
       (
         typeof new_password !== "string" ||
         new_password.length < 8 ||
@@ -174,7 +176,7 @@ export async function PATCH(request) {
           payment_status
         )
       `)
-      .eq("id", id)
+      .eq("id", request_id)
       .maybeSingle();
 
     if (requestError || !resetRequest) {
@@ -191,7 +193,7 @@ export async function PATCH(request) {
       );
     }
 
-    if (action === "approve") {
+    if (action === "reset") {
       const player = resetRequest.players;
 
       if (
@@ -205,7 +207,7 @@ export async function PATCH(request) {
         );
       }
 
-      // Change password through Supabase Auth.
+      // Update password through Supabase Auth.
       const { error: passwordError } =
         await supabase.auth.admin.updateUserById(
           player.auth_user_id,
@@ -222,23 +224,26 @@ export async function PATCH(request) {
       }
     }
 
-    const { error: updateError } = await supabase
+    // Update request status.
+    const { data: updatedRequest, error: updateError } = await supabase
       .from("password_reset_requests")
       .update({
-        status: action === "approve" ? "approved" : "rejected",
+        status: action === "reset" ? "approved" : "rejected",
         reviewed_at: new Date().toISOString(),
         reviewed_by: process.env.ADMIN_USERNAME || "admin"
       })
-      .eq("id", id)
-      .eq("status", "pending");
+      .eq("id", request_id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
 
-    if (updateError) {
+    if (updateError || !updatedRequest) {
       console.error("Reset request status update error:", updateError);
 
       return NextResponse.json(
         {
-          message: action === "approve"
-            ? "Password changed, but request status could not be updated. Please check this request."
+          message: action === "reset"
+            ? "Password may have changed, but request status could not be updated. Please check this request."
             : "Could not update request status."
         },
         { status: 500 }
@@ -247,10 +252,11 @@ export async function PATCH(request) {
 
     return NextResponse.json({
       success: true,
-      message: action === "approve"
+      message: action === "reset"
         ? "Player password updated successfully!"
         : "Password reset request rejected successfully."
     });
+
   } catch (error) {
     console.error("Admin password reset PATCH error:", error);
 
