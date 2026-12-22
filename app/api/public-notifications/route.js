@@ -7,10 +7,20 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY
-    );
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceKey) {
+      return NextResponse.json(
+        {
+          error: "Supabase Environment Variable Missing",
+          details: "Check NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY"
+        },
+        { status: 500 }
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, serviceKey);
 
     const { data, error } = await supabase
       .from("announcements")
@@ -19,9 +29,11 @@ export async function GET() {
       .order("published_at", { ascending: false });
 
     if (error) {
-      console.error("Public notifications error:", error);
       return NextResponse.json(
-        { error: "Notifications load failed" },
+        {
+          error: "Notifications load failed",
+          details: error.message
+        },
         { status: 500 }
       );
     }
@@ -42,10 +54,11 @@ export async function GET() {
       }
     );
   } catch (error) {
-    console.error("Public notifications API error:", error);
-
     return NextResponse.json(
-      { error: "Server error" },
+      {
+        error: "Server error",
+        details: error.message
+      },
       { status: 500 }
     );
   }
