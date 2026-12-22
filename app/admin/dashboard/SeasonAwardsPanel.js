@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -21,6 +22,26 @@ const awardDefinitions = {
     ["fourth_place", "4TH PLACE"],
     ["top_scorer", "⚽ TOP SCORER"],
     ["best_gloves", "🧤 BEST GLOVES"]
+  ],
+  4: [
+    ["champion", "🥇 1ST PLACE — ৳1,000"],
+    ["runner_up", "🥈 2ND PLACE — ৳500"],
+    ["third_place", "🥉 3RD PLACE — ৳250"],
+    ["fourth_place", "4TH PLACE — ৳125"],
+    ["top_clean_sheet", "🧤 TOP CLEAN SHEET — ৳75"],
+    ["top_5plus_goal_team", "⚽ TOP 5+ GOAL SCORER TEAM — ৳75"]
+  ],
+  5: [
+    ["champion", "🥇 1ST PLACE — ৳1,234"],
+    ["runner_up", "🥈 2ND PLACE — ৳567"],
+    ["third_place", "🥉 3RD PLACE — ৳246"],
+    ["fourth_place", "4TH PLACE — ৳135"],
+    ["fifth_to_eighth", "5TH–8TH PLACE — ৳69"],
+    ["top_scorer", "⚽ TOP SCORER — ৳75"],
+    ["top_clean_sheet", "🧤 TOP CLEAN SHEET — ৳74"],
+    ["most_wins_team", "👑 MOST WINS TEAM — ৳73"],
+    ["most_5plus_goal_team", "⚽ MOST 5+ GOAL TEAM — ৳72"],
+    ["most_10plus_goal_team", "🔥 MOST 10+ GOAL TEAM — ৳71"]
   ]
 };
 
@@ -54,7 +75,9 @@ function emptyAward(season, key, title) {
     team_name: "",
     details: "",
     photo_url: "",
-    display_order: awardDefinitions[season].findIndex(item => item[0] === key)
+    display_order: awardDefinitions[season].findIndex(
+      item => item[0] === key
+    )
   };
 }
 
@@ -69,7 +92,7 @@ export default function SeasonAwardsPanel() {
   const [error, setError] = useState("");
   const [files, setFiles] = useState({});
 
-  const definitions = awardDefinitions[season];
+  const definitions = awardDefinitions[season] || [];
 
   const currentSettings = settings.find(
     item => Number(item.season) === season
@@ -210,7 +233,10 @@ export default function SeasonAwardsPanel() {
   async function changeCompletion() {
     const nextValue = !isCompleted;
 
-    if (nextValue && !getAward("champion", "CHAMPION").winner_name.trim()) {
+    if (
+      nextValue &&
+      !getAward("champion", "CHAMPION").winner_name.trim()
+    ) {
       setError("Season Complete করার আগে Champion-এর নাম Save করো।");
       setMessage("");
       return;
@@ -266,15 +292,16 @@ export default function SeasonAwardsPanel() {
       );
 
       if (existingIndex === -1) {
-        const title = definitions.find(item => item[0] === key)?.[1] || key;
-        const next = [
+        const title =
+          definitions.find(item => item[0] === key)?.[1] || key;
+
+        return [
           ...prev,
           {
             ...emptyAward(season, key, title),
             [field]: value
           }
         ];
-        return next;
       }
 
       return prev.map((item, index) =>
@@ -310,7 +337,7 @@ export default function SeasonAwardsPanel() {
           setFiles({});
         }}
       >
-        {[1, 2, 3].map(item => (
+        {[1, 2, 3, 4, 5].map(item => (
           <option key={item} value={item}>
             Season {item}
           </option>
@@ -349,7 +376,7 @@ export default function SeasonAwardsPanel() {
         </button>
 
         <p style={{ color: "#aaa", fontSize: "12px" }}>
-          Complete করলে Home Page-এ Champion এবং Details বাটন দেখানোর অনুমতি পাবে।
+          Complete করলে Public Page-এ এই Season-এর Awards প্রকাশ হবে।
         </p>
       </div>
 
@@ -393,14 +420,14 @@ export default function SeasonAwardsPanel() {
               />
             )}
 
-            <label>Winner Name</label>
+            <label>Winner Name / Team Name</label>
             <input
               style={inputStyle}
               value={award.winner_name}
               onChange={e =>
                 updateAward(key, "winner_name", e.target.value)
               }
-              placeholder="Winner name"
+              placeholder="Winner name or team name"
             />
 
             <label>District</label>
