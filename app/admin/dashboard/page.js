@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -145,6 +144,11 @@ export default function AdminDashboard() {
   const [players, setPlayers] = useState([]);
   const [fixtures, setFixtures] = useState([]);
 
+  // PASSWORD RESET STATES
+  const [resetRequests, setResetRequests] = useState([]);
+  const [resetPasswords, setResetPasswords] = useState({});
+  const [resetLoading, setResetLoading] = useState(false);
+
   const [selectedSeason, setSelectedSeason] = useState("1");
   const [selectedGroup, setSelectedGroup] = useState("A");
 
@@ -188,6 +192,7 @@ export default function AdminDashboard() {
     ["season-awards", "🏆 SEASON AWARDS"],
     ["tournament-settings", "TOURNAMENT SETTINGS"],
     ["notifications-management", "🔔 NOTIFICATIONS MANAGEMENT"],
+    ["password-resets", "🔐 PASSWORD RESET REQUESTS"],
     ["payments", "PAYMENTS"]
   ];
 
@@ -483,6 +488,94 @@ export default function AdminDashboard() {
     }
   }
 
+  // PASSWORD RESET REQUEST FUNCTIONS
+
+  async function loadPasswordResetRequests() {
+    setResetLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/admin/password-reset-requests", {
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Password reset requests load failed");
+      }
+
+      setResetRequests(data.requests || []);
+    } catch (err) {
+      setError(err.message || "Password reset requests load failed");
+    } finally {
+      setResetLoading(false);
+    }
+  }
+
+  async function reviewPasswordReset(requestId, action) {
+    const newPassword = resetPasswords[requestId] || "";
+
+    if (action === "reset") {
+      if (newPassword.length < 8 || newPassword.length > 72) {
+        setError("Password must be 8 to 72 characters.");
+        return;
+      }
+
+      if (!window.confirm("এই খেলোয়াড়ের নতুন Password সেট করতে চাও?")) {
+        return;
+      }
+    } else if (action === "reject") {
+      if (!window.confirm("এই Password Reset Request Reject করতে চাও?")) {
+        return;
+      }
+    } else {
+      return;
+    }
+
+    setResetLoading(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/admin/password-reset-requests", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          request_id: requestId,
+          action,
+          ...(action === "reset" ? { new_password: newPassword } : {})
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Request update failed");
+      }
+
+      setMessage(
+        action === "reset"
+          ? "Player password reset successfully!"
+          : "Password reset request rejected!"
+      );
+
+      setResetPasswords(prev => ({
+        ...prev,
+        [requestId]: ""
+      }));
+
+      await loadPasswordResetRequests();
+
+    } catch (err) {
+      setError(err.message || "Request update failed");
+    } finally {
+      setResetLoading(false);
+    }
+  }
+
   // NOTIFICATION FUNCTIONS
 
   async function loadNotifications() {
@@ -622,9 +715,14 @@ export default function AdminDashboard() {
       "rejected-players",
       "payments",
       "fixtures-management",
-      "match-results"
+      "match-results",
+      "password-resets"
     ].includes(active)) {
       loadPlayers();
+    }
+
+    if (active === "password-resets") {
+      loadPasswordResetRequests();
     }
 
     if ([
@@ -1188,8 +1286,7 @@ export default function AdminDashboard() {
           </button>
         ))}
       </section>
-
-      {/* NOTIFICATION MANAGEMENT MENU */}
+{/* NOTIFICATION MANAGEMENT MENU */}
 
       {active === "notifications-management" && (
         <section style={{
@@ -1467,6 +1564,206 @@ export default function AdminDashboard() {
               </button>
             </div>
           ))}
+        </section>
+      )}
+
+      {/* PASSWORD RESET REQUEST MANAGEMENT */}
+
+      {active === "password-resets" && (
+        <section style={{
+          marginTop: "25px",
+          padding: "15px",
+          border: "1px solid #d4af37",
+          borderRadius: "10px"
+        }}>
+
+          <h2 style={{
+            color: "#d4af37",
+            textAlign: "center"
+          }}>
+            🔐 PASSWORD RESET REQUESTS
+          </h2>
+
+          <p>
+            Total Requests: {resetRequests.length}
+          </p>
+
+          <p style={{ color: "#facc15" }}>
+            Pending Requests: {
+              resetRequests.filter(item => item.status === "pending").length
+            }
+          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              loadPlayers();
+              loadPasswordResetRequests();
+            }}
+            disabled={resetLoading}
+            style={{
+              ...goldButton,
+              width: "100%"
+            }}
+          >
+            {resetLoading ? "LOADING..." : "🔄 REFRESH REQUESTS"}
+          </button>
+
+          {message && (
+            <p style={{ color: "#4ade80" }}>{message}</p>
+          )}
+
+          {error && (
+            <p style={{ color: "#ff5555" }}>{error}</p>
+          )}
+
+          {resetLoading && (
+            <p style={{ color: "#d4af37" }}>
+              Loading password reset requests...
+            </p>
+          )}
+
+          {!resetLoading && resetRequests.length === 0 && (
+            <p style={{
+              color: "#aaa",
+              textAlign: "center",
+              marginTop: "20px"
+            }}>
+              No password reset requests found.
+            </p>
+          )}
+
+          {resetRequests.map(request => {
+            const player = players.find(
+              item => item.id === request.player_id
+            );
+
+            return (
+              <div
+                key={request.id}
+                style={cardStyle}
+              >
+
+                <h3 style={{ color: "#d4af37" }}>
+                  {player?.player_name || "Player"}
+                </h3>
+
+                <p>
+                  📱 Phone: {request.phone_number || player?.phone_number || "N/A"}
+                </p>
+
+                <p>
+                  📅 Request Date: {
+                    request.created_at
+                      ? new Date(request.created_at).toLocaleString()
+                      : "N/A"
+                  }
+                </p>
+
+                <p style={{
+                  fontWeight: "bold",
+                  color:
+                    request.status === "pending"
+                      ? "#facc15"
+                      : request.status === "approved"
+                      ? "#4ade80"
+                      : "#ff5555"
+                }}>
+                  Status: {String(request.status || "pending").toUpperCase()}
+                </p>
+
+                {request.status === "pending" && (
+                  <>
+
+                    <label style={{
+                      color: "#d4af37",
+                      fontWeight: "bold"
+                    }}>
+                      SET NEW PASSWORD
+                    </label>
+
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={72}
+                      placeholder="Enter new password (8-72 characters)"
+                      value={resetPasswords[request.id] || ""}
+                      onChange={e => {
+                        setResetPasswords(prev => ({
+                          ...prev,
+                          [request.id]: e.target.value
+                        }));
+                      }}
+                      style={inputStyle}
+                    />
+
+                    <button
+                      type="button"
+                      disabled={resetLoading}
+                      onClick={() => reviewPasswordReset(
+                        request.id,
+                        "reset"
+                      )}
+                      style={{
+                        width: "100%",
+                        padding: "13px",
+                        background: "#15803d",
+                        color: "white",
+                        border: 0,
+                        borderRadius: "6px",
+                        fontWeight: "bold",
+                        marginBottom: "10px"
+                      }}
+                    >
+                      🔓 SET NEW PASSWORD
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={resetLoading}
+                      onClick={() => reviewPasswordReset(
+                        request.id,
+                        "reject"
+                      )}
+                      style={{
+                        width: "100%",
+                        padding: "13px",
+                        background: "#b91c1c",
+                        color: "white",
+                        border: 0,
+                        borderRadius: "6px",
+                        fontWeight: "bold"
+                      }}
+                    >
+                      ✕ REJECT REQUEST
+                    </button>
+
+                  </>
+                )}
+
+                {request.status === "approved" && (
+                  <p style={{
+                    color: "#4ade80",
+                    fontWeight: "bold"
+                  }}>
+                    ✓ PASSWORD RESET COMPLETED
+                  </p>
+                )}
+
+                {request.status === "rejected" && (
+                  <p style={{
+                    color: "#ff5555",
+                    fontWeight: "bold"
+                  }}>
+                    ✕ REQUEST REJECTED
+                  </p>
+                )}
+
+              </div>
+            );
+          })}
+
         </section>
       )}
 
