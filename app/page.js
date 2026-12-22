@@ -69,17 +69,18 @@ export default function HomePage() {
     boxSizing: "border-box",
   };
 
+  // HOME PAGE MENU - FINAL ORDER
   const menuItems = [
     ["🏠 Home", "home"],
-    ["🔔 Notification", "/notifications"],
-    ["🏆 Match Result", "/results"],
-    ["⚽ Fixture", "/fixtures"],
-    ["📊 Point Table", "/points-table"],
-    ["👤 Player Log In", "login"],
+    ["🔔 Notifications", "/notifications"],
+    ["⚽ Fixtures", "/fixtures"],
+    ["🏆 Match Results", "/results"],
+    ["📊 Points Table", "/points-table"],
+    ["👤 Player Login", "login"],
     ["📝 Registration", "registration"],
-    ["🔐 Admin Log In", "/admin/dashboard"],
-    ["⚙️ Setting", "/settings"],
     ["👑 Season Hall of Fame", "hall-of-fame"],
+    ["🔐 Admin Login", "/admin/dashboard"],
+    ["⚙️ Settings", "/settings"],
   ];
 
   function scrollToSection(id) {
@@ -543,7 +544,7 @@ export default function HomePage() {
               REGISTRATION OPEN
             </div>
 
-            {/* TOTAL PRIZE MONEY - ALWAYS VISIBLE */}
+            {/* TOTAL PRIZE MONEY */}
             <div
               style={{
                 marginTop: "25px",
