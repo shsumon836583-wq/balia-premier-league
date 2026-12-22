@@ -11,7 +11,6 @@ export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [showPrizeDetails, setShowPrizeDetails] = useState(false);
-  const [showRegistration, setShowRegistration] = useState(false);
 
   const [seasonSettings, setSeasonSettings] = useState([]);
   const [seasonAwards, setSeasonAwards] = useState([]);
@@ -21,21 +20,6 @@ export default function HomePage() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState("");
-
-  const [form, setForm] = useState({
-    player_name: "",
-    district: "",
-    phone_number: "",
-    team_name: "",
-    efootball_user_id: "",
-    password: "",
-    confirm_password: "",
-    payment_method: "",
-    transaction_id: "",
-  });
-
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
 
   const gold = "#d4af37";
 
@@ -111,27 +95,13 @@ export default function HomePage() {
 
   function openRegistration() {
     setMenuOpen(false);
-    setShowRegistration(true);
-
-    setTimeout(() => {
-      document.getElementById("registration")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 250);
+    router.push("/registration");
   }
 
   function openHome() {
     setMenuOpen(false);
     setShowHallOfFame(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function updateForm(field, value) {
-    setForm((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
   }
 
   // PLAYER LOGIN
@@ -174,76 +144,6 @@ export default function HomePage() {
     } finally {
       clearTimeout(timeout);
       setLoginLoading(false);
-    }
-  }
-
-  // PLAYER REGISTRATION
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setMessage("");
-
-    if (form.password.length < 8) {
-      setMessage("Password কমপক্ষে ৮ অক্ষরের হতে হবে।");
-      return;
-    }
-
-    if (form.password !== form.confirm_password) {
-      setMessage("Password এবং Confirm Password মিলছে না।");
-      return;
-    }
-
-    if (!form.payment_method || !form.transaction_id.trim()) {
-      setMessage("Payment Method এবং Transaction ID দিতে হবে।");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await fetch("/api/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          player_name: form.player_name,
-          district: form.district,
-          phone_number: form.phone_number,
-          team_name: form.team_name,
-          efootball_user_id: form.efootball_user_id,
-          password: form.password,
-          payment_method: form.payment_method,
-          transaction_id: form.transaction_id,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setMessage(data.error || data.message || "Registration failed.");
-        return;
-      }
-
-      setMessage(
-        data.message ||
-          "Registration successful! Admin approval-এর জন্য অপেক্ষা করো।"
-      );
-
-      setForm({
-        player_name: "",
-        district: "",
-        phone_number: "",
-        team_name: "",
-        efootball_user_id: "",
-        password: "",
-        confirm_password: "",
-        payment_method: "",
-        transaction_id: "",
-      });
-    } catch (error) {
-      setMessage("সমস্যা হয়েছে। আবার চেষ্টা করো।");
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -643,12 +543,45 @@ export default function HomePage() {
               REGISTRATION OPEN
             </div>
 
+            {/* TOTAL PRIZE MONEY - ALWAYS VISIBLE */}
+            <div
+              style={{
+                marginTop: "25px",
+                padding: "16px",
+                background: "rgba(0,0,0,0.65)",
+                border: `2px solid ${gold}`,
+                borderRadius: "12px",
+                textAlign: "center",
+              }}
+            >
+              <div
+                style={{
+                  color: "#ddd",
+                  fontSize: "14px",
+                  fontWeight: "bold",
+                }}
+              >
+                🏆 TOTAL PRIZE MONEY
+              </div>
+
+              <div
+                style={{
+                  color: gold,
+                  fontSize: "32px",
+                  fontWeight: "900",
+                  marginTop: "6px",
+                }}
+              >
+                ৳ 2,225
+              </div>
+            </div>
+
             {/* PRIZE DETAILS BUTTON */}
             <button
               onClick={() => setShowPrizeDetails(!showPrizeDetails)}
               style={{
                 width: "100%",
-                marginTop: "28px",
+                marginTop: "15px",
                 padding: "15px",
                 background: "rgba(0,0,0,0.55)",
                 color: gold,
@@ -659,7 +592,9 @@ export default function HomePage() {
                 cursor: "pointer",
               }}
             >
-              🏆 {showPrizeDetails ? "HIDE PRIZE DETAILS ▲" : "VIEW PRIZE DETAILS ▼"}
+              🏆 {showPrizeDetails
+                ? "HIDE PRIZE DETAILS ▲"
+                : "VIEW PRIZE DETAILS ▼"}
             </button>
 
             {/* PRIZE MONEY DETAILS */}
@@ -717,18 +652,6 @@ export default function HomePage() {
                     </strong>
                   </div>
                 ))}
-
-                <div
-                  style={{
-                    textAlign: "center",
-                    color: gold,
-                    fontWeight: "bold",
-                    fontSize: "17px",
-                    marginTop: "17px",
-                  }}
-                >
-                  TOTAL PRIZE MONEY: ৳ 2,225
-                </div>
               </div>
             )}
           </section>
@@ -809,180 +732,6 @@ export default function HomePage() {
               📝 REGISTER NOW
             </button>
           </section>
-
-          {/* REGISTRATION FORM - INITIALLY HIDDEN */}
-          {showRegistration && (
-            <section id="registration" style={cardStyle}>
-              <h2
-                style={{
-                  textAlign: "center",
-                  color: gold,
-                  marginTop: "0",
-                }}
-              >
-                📝 PLAYER REGISTRATION
-              </h2>
-
-              <p
-                style={{
-                  textAlign: "center",
-                  color: gold,
-                  fontSize: "18px",
-                }}
-              >
-                Registration Fee: ৳60
-              </p>
-
-              <form onSubmit={handleSubmit}>
-                <label>Player Name</label>
-                <input
-                  style={inputStyle}
-                  value={form.player_name}
-                  onChange={(e) => updateForm("player_name", e.target.value)}
-                  placeholder="Your Name"
-                  required
-                />
-
-                <label>District</label>
-                <input
-                  style={inputStyle}
-                  value={form.district}
-                  onChange={(e) => updateForm("district", e.target.value)}
-                  placeholder="Your District"
-                  required
-                />
-
-                <label>Phone Number</label>
-                <input
-                  style={inputStyle}
-                  type="tel"
-                  value={form.phone_number}
-                  onChange={(e) => updateForm("phone_number", e.target.value)}
-                  placeholder="Your Phone Number"
-                  required
-                />
-
-                <label>Team Name</label>
-                <input
-                  style={inputStyle}
-                  value={form.team_name}
-                  onChange={(e) => updateForm("team_name", e.target.value)}
-                  placeholder="Your Team Name"
-                  required
-                />
-
-                <label>eFootball User ID</label>
-                <input
-                  style={inputStyle}
-                  value={form.efootball_user_id}
-                  onChange={(e) => updateForm("efootball_user_id", e.target.value)}
-                  placeholder="Your eFootball User ID"
-                  required
-                />
-
-                <label>Create Password</label>
-                <input
-                  style={inputStyle}
-                  type="password"
-                  value={form.password}
-                  onChange={(e) => updateForm("password", e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  required
-                />
-
-                <label>Confirm Password</label>
-                <input
-                  style={inputStyle}
-                  type="password"
-                  value={form.confirm_password}
-                  onChange={(e) => updateForm("confirm_password", e.target.value)}
-                  placeholder="Confirm Password"
-                  required
-                />
-
-                <div
-                  style={{
-                    background: "#080808",
-                    border: "1px solid #514321",
-                    borderRadius: "9px",
-                    padding: "14px",
-                    margin: "10px 0 15px",
-                  }}
-                >
-                  <h3 style={{ color: gold, marginTop: "0" }}>
-                    💳 PAYMENT INFORMATION
-                  </h3>
-
-                  <p>
-                    bKash Personal:{" "}
-                    <strong style={{ color: gold }}>01960419391</strong>
-                  </p>
-
-                  <p>
-                    Nagad Personal:{" "}
-                    <strong style={{ color: gold }}>01960419391</strong>
-                  </p>
-
-                  <p style={{ color: "#ccc", fontSize: "13px" }}>
-                    Registration Fee ৳60 পাঠিয়ে Transaction ID দিন।
-                  </p>
-                </div>
-
-                <label>Payment Method</label>
-                <select
-                  style={inputStyle}
-                  value={form.payment_method}
-                  onChange={(e) => updateForm("payment_method", e.target.value)}
-                  required
-                >
-                  <option value="">Select Payment Method</option>
-                  <option value="bKash">bKash</option>
-                  <option value="Nagad">Nagad</option>
-                </select>
-
-                <label>Transaction ID</label>
-                <input
-                  style={inputStyle}
-                  value={form.transaction_id}
-                  onChange={(e) => updateForm("transaction_id", e.target.value)}
-                  placeholder="Enter Transaction ID"
-                  required
-                />
-
-                {message && (
-                  <p
-                    style={{
-                      color: message.toLowerCase().includes("successful")
-                        ? "#36d978"
-                        : "#ff6666",
-                      textAlign: "center",
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {message}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  style={{
-                    width: "100%",
-                    padding: "14px",
-                    background: gold,
-                    color: "#000",
-                    border: "none",
-                    borderRadius: "8px",
-                    fontSize: "16px",
-                    fontWeight: "bold",
-                    cursor: "pointer",
-                  }}
-                >
-                  {loading ? "SUBMITTING..." : "SUBMIT REGISTRATION"}
-                </button>
-              </form>
-            </section>
-          )}
 
           {/* CONTACT */}
           <section style={cardStyle}>
