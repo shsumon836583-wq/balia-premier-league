@@ -155,6 +155,24 @@ export default function PlayerLogin() {
             required
           />
 
+          <div style={{
+            textAlign: "right",
+            marginTop: "-8px",
+            marginBottom: "18px"
+          }}>
+            <a
+              href="/forgot-password"
+              style={{
+                color: "#d4af37",
+                fontSize: "13px",
+                fontWeight: "bold",
+                textDecoration: "none"
+              }}
+            >
+              Forgot Password?
+            </a>
+          </div>
+
           <button
             type="submit"
             disabled={loading}
