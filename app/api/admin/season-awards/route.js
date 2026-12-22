@@ -1,9 +1,44 @@
+
 import { createHmac, timingSafeEqual, randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
 const BUCKET = "season-awards";
+const VALID_SEASONS = [1, 2, 3, 4, 5];
+
+const allowedAwards = {
+  1: ["champion", "runner_up", "top_scorer"],
+  2: ["champion", "runner_up", "third_place", "fourth_place"],
+  3: [
+    "champion",
+    "runner_up",
+    "third_place",
+    "fourth_place",
+    "top_scorer",
+    "best_gloves"
+  ],
+  4: [
+    "champion",
+    "runner_up",
+    "third_place",
+    "fourth_place",
+    "top_clean_sheet",
+    "top_5plus_goal_team"
+  ],
+  5: [
+    "champion",
+    "runner_up",
+    "third_place",
+    "fourth_place",
+    "fifth_to_eighth",
+    "top_scorer",
+    "top_clean_sheet",
+    "most_wins_team",
+    "most_5plus_goal_team",
+    "most_10plus_goal_team"
+  ]
+};
 
 function verifyAdmin(request) {
   try {
@@ -150,7 +185,7 @@ async function deletePhoto(photoUrl) {
   });
 }
 
-// GET: সব Season Settings এবং Awards
+// GET: Admin-এর সব Season Settings এবং Awards
 export async function GET(request) {
   try {
     if (!verifyAdmin(request)) {
@@ -189,7 +224,7 @@ export async function GET(request) {
   }
 }
 
-// POST: Award তৈরি বা Update এবং ছবি Upload
+// POST: Award Save / Update
 export async function POST(request) {
   let uploadedPhoto = "";
 
@@ -206,31 +241,16 @@ export async function POST(request) {
     const season = Number(formData.get("season"));
     const awardKey = String(formData.get("award_key") || "").trim();
     const awardTitle = String(formData.get("award_title") || "").trim();
-
     const winnerName = String(formData.get("winner_name") || "").trim();
     const district = String(formData.get("district") || "").trim();
     const teamName = String(formData.get("team_name") || "").trim();
     const details = String(formData.get("details") || "").trim();
     const displayOrder = Number(formData.get("display_order") || 0);
-
     const file = formData.get("file");
 
-    const allowedAwards = {
-      1: ["champion", "runner_up", "top_scorer"],
-      2: ["champion", "runner_up", "third_place", "fourth_place"],
-      3: [
-        "champion",
-        "runner_up",
-        "third_place",
-        "fourth_place",
-        "top_scorer",
-        "best_gloves"
-      ]
-    };
-
     if (
-      ![1, 2, 3].includes(season) ||
-      !allowedAwards[season].includes(awardKey) ||
+      !VALID_SEASONS.includes(season) ||
+      !allowedAwards[season]?.includes(awardKey) ||
       !awardTitle ||
       !winnerName
     ) {
@@ -323,7 +343,10 @@ export async function PATCH(request) {
     const body = await request.json();
     const season = Number(body.season);
 
-    if (![1, 2, 3].includes(season) || typeof body.is_completed !== "boolean") {
+    if (
+      !VALID_SEASONS.includes(season) ||
+      typeof body.is_completed !== "boolean"
+    ) {
       return NextResponse.json(
         { error: "Season অথবা completion status সঠিক নয়" },
         { status: 400 }
@@ -362,7 +385,7 @@ export async function PATCH(request) {
   }
 }
 
-// DELETE: নির্দিষ্ট Award এবং তার ছবি Delete
+// DELETE: Award এবং তার ছবি Delete
 export async function DELETE(request) {
   try {
     if (!verifyAdmin(request)) {
@@ -376,7 +399,10 @@ export async function DELETE(request) {
     const season = Number(body.season);
     const awardKey = String(body.award_key || "").trim();
 
-    if (![1, 2, 3].includes(season) || !awardKey) {
+    if (
+      !VALID_SEASONS.includes(season) ||
+      !allowedAwards[season]?.includes(awardKey)
+    ) {
       return NextResponse.json(
         { error: "Season অথবা Award সঠিক নয়" },
         { status: 400 }
