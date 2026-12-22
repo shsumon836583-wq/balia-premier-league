@@ -1,25 +1,25 @@
-import { createClient } from "@supabase/supabase-js";
+
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  }
+);
 
 export async function POST(request) {
-  let supabase;
   let createdUserId = null;
 
   try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!url || !serviceKey) {
-      throw new Error("Server configuration missing");
-    }
-
-    supabase = createClient(url, serviceKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false
-      }
-    });
-
     const body = await request.json();
 
     const {
@@ -30,9 +30,10 @@ export async function POST(request) {
       efootball_user_id,
       payment_method,
       transaction_id,
-      password
+      password,
     } = body;
 
+    // Required field validation
     if (
       !player_name ||
       !district ||
@@ -44,27 +45,29 @@ export async function POST(request) {
       !password
     ) {
       return NextResponse.json(
-        { error: "All fields are required" },
+        { error: "সব তথ্য পূরণ করুন।" },
         { status: 400 }
       );
     }
 
-    if (password.length < 8) {
+    // Password validation
+    if (String(password).length < 8) {
       return NextResponse.json(
-        { error: "Password must be at least 8 characters" },
+        { error: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।" },
         { status: 400 }
       );
     }
 
+    // Payment method validation
     if (!["bKash", "Nagad"].includes(payment_method)) {
       return NextResponse.json(
-        { error: "Invalid payment method" },
+        { error: "সঠিক পেমেন্ট মাধ্যম নির্বাচন করুন।" },
         { status: 400 }
       );
     }
 
     // Normalize Bangladesh phone number
-    let phone = phone_number.replace(/[\s-]/g, "");
+    let phone = String(phone_number).trim().replace(/[\s-]/g, "");
 
     if (phone.startsWith("+880")) {
       phone = "0" + phone.slice(4);
@@ -74,73 +77,104 @@ export async function POST(request) {
 
     if (!/^01[3-9]\d{8}$/.test(phone)) {
       return NextResponse.json(
-        { error: "Enter a valid Bangladesh phone number" },
+        { error: "সঠিক বাংলাদেশি মোবাইল নম্বর দিন।" },
         { status: 400 }
       );
     }
 
-    // Check existing registration
-    const { data: existing } = await supabase
-      .from("players")
-      .select("id")
-      .eq("phone_number", phone)
-      .maybeSingle();
+    // Check duplicate phone number
+    const { data: existingPlayer, error: checkError } =
+      await supabase
+        .from("players")
+        .select("id")
+        .eq("phone_number", phone)
+        .maybeSingle();
 
-    if (existing) {
+    if (checkError) {
+      console.error("Phone check error:", checkError);
       return NextResponse.json(
-        { error: "This phone number is already registered" },
+        { error: "তথ্য যাচাই করা যায়নি। আবার চেষ্টা করুন।" },
+        { status: 500 }
+      );
+    }
+
+    if (existingPlayer) {
+      return NextResponse.json(
+        { error: "এই মোবাইল নম্বর দিয়ে ইতোমধ্যে রেজিস্ট্রেশন করা হয়েছে।" },
         { status: 409 }
       );
     }
 
-    // Internal login email; no email verification required
-    const loginEmail = `${phone}@bpl-player.com`;
+    // Create Supabase Auth user
+    const email = `${phone}@bpl-player.com`;
 
     const { data: authData, error: authError } =
       await supabase.auth.admin.createUser({
-        email: loginEmail,
+        email,
         password,
-        email_confirm: true
+        email_confirm: true,
       });
 
-    if (authError) throw authError;
+    if (authError) {
+      console.error("Auth create error:", authError);
+      return NextResponse.json(
+        { error: "অ্যাকাউন্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।" },
+        { status: 400 }
+      );
+    }
 
     createdUserId = authData.user.id;
 
-    // Save player information
-    const { error: insertError } = await supabase
-      .from("players")
-      .insert({
-        auth_user_id: createdUserId,
-        player_name: player_name.trim(),
-        district: district.trim(),
-        phone_number: phone,
-        team_name: team_name.trim(),
-        efootball_user_id: efootball_user_id.trim(),
-        payment_method,
-        transaction_id: transaction_id.trim(),
-        payment_status: "pending",
-        entry_fee: 60,
-        status: "pending"
-      });
+    // Insert player information
+    const { data: playerData, error: insertError } =
+      await supabase
+        .from("players")
+        .insert({
+          auth_user_id: createdUserId,
+          player_name: String(player_name).trim(),
+          district: String(district).trim(),
+          phone_number: phone,
+          team_name: String(team_name).trim(),
+          efootball_user_id: String(efootball_user_id).trim(),
+          payment_method,
+          transaction_id: String(transaction_id).trim(),
+          payment_status: "pending",
+          entry_fee: 60,
+          status: "pending",
+        })
+        .select()
+        .single();
 
-    if (insertError) throw insertError;
+    if (insertError) {
+      console.error("Player insert error:", insertError);
 
-    return NextResponse.json({
-      success: true,
-      message: "Registration submitted successfully. Waiting for admin approval."
-    });
-
-  } catch (error) {
-    // Roll back Auth user if player registration fails
-    if (supabase && createdUserId) {
+      // Rollback Auth user if player insert fails
       await supabase.auth.admin.deleteUser(createdUserId);
+      createdUserId = null;
+
+      return NextResponse.json(
+        { error: "রেজিস্ট্রেশন সম্পন্ন হয়নি। আবার চেষ্টা করুন।" },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json(
       {
-        error: error.message || "Registration failed"
+        success: true,
+        message: "রেজিস্ট্রেশন সফল হয়েছে। অ্যাডমিন অনুমোদনের অপেক্ষায় থাকুন।",
+        player: playerData,
       },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Registration API error:", error);
+
+    if (createdUserId) {
+      await supabase.auth.admin.deleteUser(createdUserId);
+    }
+
+    return NextResponse.json(
+      { error: "সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।" },
       { status: 500 }
     );
   }
