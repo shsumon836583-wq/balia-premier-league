@@ -15,12 +15,13 @@ export default function SeasonAwardsPage() {
   const [error, setError] = useState("");
 
   const gold = "#d4af37";
+  const validSeasons = [1, 2, 3, 4, 5];
 
   useEffect(() => {
     async function loadAwards() {
       try {
         const response = await fetch("/api/season-awards", {
-          cache: "no-store",
+          cache: "no-store"
         });
 
         const data = await response.json();
@@ -31,7 +32,7 @@ export default function SeasonAwardsPage() {
 
         setAwards(
           (data.awards || []).filter(
-            (item) => Number(item.season) === season
+            item => Number(item.season) === season
           )
         );
 
@@ -43,7 +44,7 @@ export default function SeasonAwardsPage() {
       }
     }
 
-    if ([1, 2, 3].includes(season)) {
+    if (validSeasons.includes(season)) {
       loadAwards();
     } else {
       setError("Invalid Season.");
@@ -52,7 +53,7 @@ export default function SeasonAwardsPage() {
   }, [season]);
 
   const completed = settings.some(
-    (item) =>
+    item =>
       Number(item.season) === season &&
       item.is_completed === true
   );
@@ -64,16 +65,15 @@ export default function SeasonAwardsPage() {
         background: "#080808",
         color: "white",
         padding: "15px",
-        fontFamily: "Arial, sans-serif",
+        fontFamily: "Arial, sans-serif"
       }}
     >
       <div style={{ maxWidth: "750px", margin: "auto" }}>
-
         <header
           style={{
             textAlign: "center",
             padding: "20px 5px",
-            borderBottom: "1px solid #444",
+            borderBottom: "1px solid #444"
           }}
         >
           <h1 style={{ color: gold, fontSize: "27px" }}>
@@ -105,10 +105,13 @@ export default function SeasonAwardsPage() {
               borderRadius: "12px",
               padding: "25px",
               marginTop: "25px",
-              textAlign: "center",
+              textAlign: "center"
             }}
           >
-            <h2 style={{ color: gold }}>🏆 SEASON NOT COMPLETED</h2>
+            <h2 style={{ color: gold }}>
+              🏆 SEASON NOT COMPLETED
+            </h2>
+
             <p style={{ color: "#ccc" }}>
               এই Season-এর Awards এখনো প্রকাশ করা হয়নি।
             </p>
@@ -119,17 +122,16 @@ export default function SeasonAwardsPage() {
           </p>
         ) : (
           <section style={{ marginTop: "25px" }}>
-            {awards.map((award) => (
+            {awards.map(award => (
               <article
-                key={award.id}
+                key={award.id || `${award.season}-${award.award_key}`}
                 style={{
-                  background:
-                    "linear-gradient(145deg, #211b0d, #151515)",
+                  background: "linear-gradient(145deg, #211b0d, #151515)",
                   border: "1px solid #66521d",
                   borderRadius: "14px",
                   padding: "20px",
                   marginBottom: "18px",
-                  textAlign: "center",
+                  textAlign: "center"
                 }}
               >
                 <h2 style={{ color: gold, marginTop: "0" }}>
@@ -147,7 +149,7 @@ export default function SeasonAwardsPage() {
                       borderRadius: "50%",
                       border: `3px solid ${gold}`,
                       margin: "15px auto",
-                      display: "block",
+                      display: "block"
                     }}
                   />
                 ) : (
@@ -161,7 +163,7 @@ export default function SeasonAwardsPage() {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      fontSize: "55px",
+                      fontSize: "55px"
                     }}
                   >
                     🏆
@@ -189,7 +191,7 @@ export default function SeasonAwardsPage() {
                     style={{
                       color: "#bbb",
                       lineHeight: "1.7",
-                      whiteSpace: "pre-wrap",
+                      whiteSpace: "pre-wrap"
                     }}
                   >
                     {award.details}
@@ -212,12 +214,11 @@ export default function SeasonAwardsPage() {
             textDecoration: "none",
             fontWeight: "bold",
             marginTop: "25px",
-            marginBottom: "25px",
+            marginBottom: "25px"
           }}
         >
           🏠 BACK TO HOME
         </Link>
-
       </div>
     </main>
   );
