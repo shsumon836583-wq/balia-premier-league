@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -75,6 +74,14 @@ export default function ForgotPasswordPage() {
       <div className="glow glow-two"></div>
 
       <div className="reset-card">
+
+        {/* TOP BACK BUTTON */}
+        <div className="top-back-area">
+          <Link href="/player-login" className="top-back-btn">
+            ← BACK
+          </Link>
+        </div>
+
         <div className="gold-line"></div>
 
         <div className="reset-content">
@@ -95,6 +102,7 @@ export default function ForgotPasswordPage() {
           <form onSubmit={handleSubmit}>
             <div className="form-group">
               <label>REGISTERED PHONE NUMBER</label>
+
               <input
                 type="tel"
                 value={phone}
@@ -112,6 +120,7 @@ export default function ForgotPasswordPage() {
 
             <div className="form-group">
               <label>NEW PASSWORD</label>
+
               <div className="password-wrap">
                 <input
                   type={showPassword ? "text" : "password"}
@@ -126,6 +135,7 @@ export default function ForgotPasswordPage() {
                   maxLength={72}
                   autoComplete="new-password"
                 />
+
                 <button
                   type="button"
                   className="show-btn"
@@ -138,6 +148,7 @@ export default function ForgotPasswordPage() {
 
             <div className="form-group">
               <label>CONFIRM NEW PASSWORD</label>
+
               <div className="password-wrap">
                 <input
                   type={showConfirm ? "text" : "password"}
@@ -152,6 +163,7 @@ export default function ForgotPasswordPage() {
                   maxLength={72}
                   autoComplete="new-password"
                 />
+
                 <button
                   type="button"
                   className="show-btn"
@@ -176,10 +188,16 @@ export default function ForgotPasswordPage() {
               )}
             </div>
 
-            {error && <div className="alert error-alert">⚠️ {error}</div>}
+            {error && (
+              <div className="alert error-alert">
+                ⚠️ {error}
+              </div>
+            )}
 
             {message && (
-              <div className="alert success-alert">✅ {message}</div>
+              <div className="alert success-alert">
+                ✅ {message}
+              </div>
             )}
 
             <button
@@ -187,17 +205,13 @@ export default function ForgotPasswordPage() {
               disabled={loading}
               className="submit-btn"
             >
-              {loading ? "SENDING REQUEST..." : "SUBMIT RESET REQUEST"}
+              {loading
+                ? "SENDING REQUEST..."
+                : "SUBMIT RESET REQUEST"}
             </button>
           </form>
 
-          <Link href="/player-login" className="back-btn">
-            ← BACK TO PLAYER LOGIN
-          </Link>
-
-          <Link href="/" className="back-btn home-btn">
-            ← BACK TO HOME
-          </Link>
+          {/* NO BOTTOM BACK BUTTON */}
 
           <div className="footer">
             <strong>BALIA PREMIER LEAGUE</strong>
@@ -257,6 +271,34 @@ export default function ForgotPasswordPage() {
           border-radius: 22px;
           background: rgba(15, 19, 28, 0.97);
           box-shadow: 0 0 45px rgba(234, 179, 8, 0.13);
+        }
+
+        .top-back-area {
+          padding: 15px 20px 12px;
+          display: flex;
+          justify-content: flex-start;
+        }
+
+        .top-back-btn {
+          min-width: 105px;
+          min-height: 39px;
+          padding: 0 16px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid rgba(234, 179, 8, 0.55);
+          border-radius: 9px;
+          background: rgba(234, 179, 8, 0.09);
+          color: #ffd34e;
+          font-size: 12px;
+          font-weight: 900;
+          letter-spacing: 1px;
+          text-decoration: none;
+          transition: 0.2s;
+        }
+
+        .top-back-btn:hover {
+          background: rgba(234, 179, 8, 0.18);
         }
 
         .gold-line {
@@ -449,28 +491,6 @@ export default function ForgotPasswordPage() {
           opacity: 0.6;
           cursor: not-allowed;
           transform: none;
-        }
-
-        .back-btn {
-          display: flex;
-          width: 100%;
-          min-height: 47px;
-          margin-top: 13px;
-          align-items: center;
-          justify-content: center;
-          border: 1px solid rgba(234, 179, 8, 0.4);
-          border-radius: 10px;
-          background: rgba(234, 179, 8, 0.06);
-          color: #ffd34e;
-          font-size: 12px;
-          font-weight: 800;
-          letter-spacing: 0.5px;
-          text-decoration: none;
-          transition: 0.2s;
-        }
-
-        .back-btn:hover {
-          background: rgba(234, 179, 8, 0.14);
         }
 
         .footer {
