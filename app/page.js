@@ -69,7 +69,6 @@ export default function HomePage() {
     boxSizing: "border-box",
   };
 
-  // HOME PAGE MENU - FINAL ORDER
   const menuItems = [
     ["🏠 Home", "home"],
     ["🔔 Notifications", "/notifications"],
@@ -105,9 +104,10 @@ export default function HomePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // PLAYER LOGIN
   async function handleLogin(e) {
     e.preventDefault();
+
+    if (loginLoading) return;
 
     setLoginError("");
     setLoginLoading(true);
@@ -135,6 +135,11 @@ export default function HomePage() {
         return;
       }
 
+      if (!data.success) {
+        setLoginError("Login unsuccessful.");
+        return;
+      }
+
       router.replace("/player-dashboard");
     } catch (error) {
       if (error.name === "AbortError") {
@@ -148,7 +153,6 @@ export default function HomePage() {
     }
   }
 
-  // HALL OF FAME DATA
   function getSeasonSetting(season) {
     return seasonSettings.find(
       (item) => Number(item.season) === season
@@ -293,11 +297,15 @@ export default function HomePage() {
               );
             }
 
+            {/* PLAYER LOGIN - SEPARATE PAGE */}
             if (url === "login") {
               return (
                 <button
                   key={url}
-                  onClick={() => scrollToSection("player-login")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    router.push("/player-login");
+                  }}
                   style={menuButtonStyle(gold)}
                 >
                   {label}
@@ -708,13 +716,36 @@ export default function HomePage() {
                   borderRadius: "8px",
                   fontSize: "16px",
                   fontWeight: "bold",
-                  cursor: "pointer",
+                  cursor: loginLoading ? "not-allowed" : "pointer",
                 }}
               >
                 {loginLoading ? "PLEASE WAIT..." : "PLAYER LOG IN"}
               </button>
             </form>
 
+            {/* FORGOT PASSWORD */}
+            <Link
+              href="/forgot-password"
+              style={{
+                display: "block",
+                width: "100%",
+                padding: "14px",
+                marginTop: "12px",
+                background: "transparent",
+                color: gold,
+                border: `2px solid ${gold}`,
+                borderRadius: "8px",
+                fontSize: "15px",
+                fontWeight: "bold",
+                textAlign: "center",
+                textDecoration: "none",
+                boxSizing: "border-box",
+              }}
+            >
+              🔐 FORGOT PASSWORD?
+            </Link>
+
+            {/* REGISTRATION */}
             <button
               onClick={openRegistration}
               style={{
