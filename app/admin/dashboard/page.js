@@ -146,7 +146,6 @@ export default function AdminDashboard() {
 
   // PASSWORD RESET STATES
   const [resetRequests, setResetRequests] = useState([]);
-  const [resetPasswords, setResetPasswords] = useState({});
   const [resetLoading, setResetLoading] = useState(false);
 
   const [selectedSeason, setSelectedSeason] = useState("1");
@@ -514,15 +513,10 @@ export default function AdminDashboard() {
   }
 
   async function reviewPasswordReset(requestId, action) {
-    const newPassword = resetPasswords[requestId] || "";
-
     if (action === "reset") {
-      if (newPassword.length < 8 || newPassword.length > 72) {
-        setError("Password must be 8 to 72 characters.");
-        return;
-      }
-
-      if (!window.confirm("এই খেলোয়াড়ের নতুন Password সেট করতে চাও?")) {
+      if (!window.confirm(
+        "এই খেলোয়াড়ের দেওয়া নতুন Password Approve করে কার্যকর করতে চাও?"
+      )) {
         return;
       }
     } else if (action === "reject") {
@@ -545,8 +539,7 @@ export default function AdminDashboard() {
         },
         body: JSON.stringify({
           request_id: requestId,
-          action,
-          ...(action === "reset" ? { new_password: newPassword } : {})
+          action
         })
       });
 
@@ -555,17 +548,11 @@ export default function AdminDashboard() {
       if (!response.ok) {
         throw new Error(data.message || "Request update failed");
       }
-
-      setMessage(
+setMessage(
         action === "reset"
-          ? "Player password reset successfully!"
+          ? "Player-submitted password approved and updated successfully!"
           : "Password reset request rejected!"
       );
-
-      setResetPasswords(prev => ({
-        ...prev,
-        [requestId]: ""
-      }));
 
       await loadPasswordResetRequests();
 
@@ -575,6 +562,7 @@ export default function AdminDashboard() {
       setResetLoading(false);
     }
   }
+
 
   // NOTIFICATION FUNCTIONS
 
@@ -1185,7 +1173,6 @@ export default function AdminDashboard() {
       </div>
     );
   }
-
   let displayedPlayers = players;
 
   if (active === "player-approval") displayedPlayers = pendingPlayers;
@@ -1659,7 +1646,6 @@ export default function AdminDashboard() {
                       : "N/A"
                   }
                 </p>
-
                 <p style={{
                   fontWeight: "bold",
                   color:
@@ -1674,29 +1660,10 @@ export default function AdminDashboard() {
 
                 {request.status === "pending" && (
                   <>
-
-                    <label style={{
-                      color: "#d4af37",
-                      fontWeight: "bold"
-                    }}>
-                      SET NEW PASSWORD
-                    </label>
-
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={8}
-                      maxLength={72}
-                      placeholder="Enter new password (8-72 characters)"
-                      value={resetPasswords[request.id] || ""}
-                      onChange={e => {
-                        setResetPasswords(prev => ({
-                          ...prev,
-                          [request.id]: e.target.value
-                        }));
-                      }}
-                      style={inputStyle}
-                    />
+                    <p style={{ color: "#aaa", lineHeight: "1.5" }}>
+                      Player has submitted a new password. Approve করলে
+                      Password কার্যকর হবে।
+                    </p>
 
                     <button
                       type="button"
@@ -1716,7 +1683,7 @@ export default function AdminDashboard() {
                         marginBottom: "10px"
                       }}
                     >
-                      🔓 SET NEW PASSWORD
+                      {resetLoading ? "PLEASE WAIT..." : "✓ APPROVE & SET PLAYER PASSWORD"}
                     </button>
 
                     <button
@@ -1738,7 +1705,6 @@ export default function AdminDashboard() {
                     >
                       ✕ REJECT REQUEST
                     </button>
-
                   </>
                 )}
 
@@ -2229,7 +2195,7 @@ export default function AdminDashboard() {
               required
               value={resultForm.fixture_id}
               onChange={e => {
-                const fixture = seasonFixtures.find(
+                                    const fixture = seasonFixtures.find(
                   item => String(item.id) === e.target.value
                 );
 
@@ -2598,4 +2564,4 @@ export default function AdminDashboard() {
 
     </main>
   );
-}
+}    
