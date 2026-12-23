@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function PlayerDashboard() {
@@ -10,7 +10,6 @@ export default function PlayerDashboard() {
   const [player, setPlayer] = useState(null);
   const [matches, setMatches] = useState([]);
   const [standing, setStanding] = useState(null);
-  const [standings, setStandings] = useState([]);
   const [season, setSeason] = useState(3);
   const [group, setGroup] = useState("");
   const [loading, setLoading] = useState(true);
@@ -23,14 +22,11 @@ export default function PlayerDashboard() {
   const [notificationError, setNotificationError] = useState("");
   const [readNotificationIds, setReadNotificationIds] = useState([]);
 
-  const [avatarLoading, setAvatarLoading] = useState(false);
-  const [avatarMessage, setAvatarMessage] = useState("");
-  const fileInputRef = useRef(null);
-
   const [activeTab, setActiveTab] = useState("HOME");
   const [activeSection, setActiveSection] = useState("dashboard");
 
   const gold = "#ffd12f";
+
   const publishedResults = matches.filter(m =>
     m.status === "completed" &&
     m.result_published === true &&
@@ -71,7 +67,6 @@ export default function PlayerDashboard() {
         setPlayer(data.player);
         setMatches(data.matches || []);
         setStanding(data.myStanding || null);
-        setStandings(data.standings || []);
         setSeason(data.season || 3);
         setGroup(data.group || "");
       } catch (err) {
@@ -121,6 +116,10 @@ export default function PlayerDashboard() {
     }
   }
 
+  useEffect(() => {
+    loadNotifications();
+  }, []);
+
   function markAsRead(id) {
     const updated = [...new Set([...readNotificationIds, id])];
     setReadNotificationIds(updated);
@@ -137,6 +136,7 @@ export default function PlayerDashboard() {
         ...notifications.map(item => item.id)
       ])
     ];
+
     setReadNotificationIds(updated);
     localStorage.setItem(
       "bpl_player_read_notifications",
@@ -168,69 +168,6 @@ export default function PlayerDashboard() {
     }
   }
 
-  async function handleAvatarUpload(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const allowed = ["image/jpeg", "image/png", "image/webp"];
-
-    if (!allowed.includes(file.type)) {
-      setAvatarMessage("শুধু JPG, PNG অথবা WEBP ছবি দেওয়া যাবে।");
-      event.target.value = "";
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      setAvatarMessage("ছবির সাইজ 2 MB-এর মধ্যে হতে হবে।");
-      event.target.value = "";
-      return;
-    }
-
-    setAvatarLoading(true);
-    setAvatarMessage("");
-
-    try {
-      const formData = new FormData();
-      formData.append("avatar", file);
-
-      const response = await fetch("/api/player-avatar", {
-        method: "POST",
-        body: formData
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Photo upload failed");
-      }
-
-      setPlayer(previous => ({
-        ...previous,
-        avatar_url: result.avatar_url
-      }));
-
-      setAvatarMessage("Profile picture updated successfully!");
-    } catch (err) {
-      setAvatarMessage(err.message || "Photo upload failed");
-    } finally {
-      setAvatarLoading(false);
-      event.target.value = "";
-    }
-  }
-
-  function scrollToSection(id, tab) {
-    setMenuOpen(false);
-    setActiveSection("dashboard");
-    if (tab) setActiveTab(tab);
-
-    setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-      });
-    }, 100);
-  }
-
   function openSection(section) {
     setMenuOpen(false);
 
@@ -256,6 +193,11 @@ export default function PlayerDashboard() {
 
     if (section === "tournament") {
       router.push("/tournament");
+    }
+
+    if (section === "notifications") {
+      setActiveSection("notifications");
+      loadNotifications();
     }
   }
 
@@ -355,11 +297,7 @@ export default function PlayerDashboard() {
 
         <div style={{ display: "flex", gap: "8px" }}>
           <button
-            onClick={() => {
-              setActiveSection("notifications");
-              setMenuOpen(false);
-              loadNotifications();
-            }}
+            onClick={() => openSection("notifications")}
             style={{
               background: "transparent",
               border: "none",
@@ -414,7 +352,9 @@ export default function PlayerDashboard() {
             color: "#9ca3af",
             fontSize: "12px",
             marginBottom: "22px"
-          }}>BALIA PREMIER LEAGUE • SEASON {season}</p>
+          }}>
+            BALIA PREMIER LEAGUE • SEASON {season}
+          </p>
 
           {menuItems.map(item => (
             <button
@@ -518,7 +458,10 @@ export default function PlayerDashboard() {
                   <span style={{ color: gold, fontSize: "11px" }}>
                     {item.audience === "players" ? "PLAYER NOTICE" : "PUBLIC NOTICE"}
                   </span>
-                  <span style={{ color: isRead ? "#4ade80" : "#fb7185", fontSize: "11px" }}>
+                  <span style={{
+                    color: isRead ? "#4ade80" : "#fb7185",
+                    fontSize: "11px"
+                  }}>
                     {isRead ? "READ" : "NEW"}
                   </span>
                 </div>
@@ -544,6 +487,13 @@ export default function PlayerDashboard() {
               </article>
             );
           })}
+
+          <button
+            onClick={() => openSection("home")}
+            style={{ ...goldButton, width: "100%", marginTop: "10px" }}
+          >
+            ← BACK TO HOME
+          </button>
         </section>
       )}
 
@@ -603,6 +553,7 @@ export default function PlayerDashboard() {
       {!menuOpen && activeSection === "result" && (
         <section style={panel}>
           <h2 style={{ color: gold, textAlign: "center" }}>🏅 RESULT</h2>
+
           {publishedResults.length === 0 ? (
             <p style={{ color: "#aaa", textAlign: "center" }}>
               এখনো কোনো প্রকাশিত ম্যাচের ফলাফল নেই।
@@ -629,6 +580,7 @@ export default function PlayerDashboard() {
               </p>
             </div>
           ))}
+
           <button
             onClick={() => openSection("home")}
             style={{ ...goldButton, width: "100%" }}
@@ -638,15 +590,15 @@ export default function PlayerDashboard() {
         </section>
       )}
 
-      {/* DASHBOARD */}
+      {/* NEW DASHBOARD */}
 
       {!menuOpen && activeSection === "dashboard" && (
         <>
-          {/* WELCOME PROFILE */}
+          {/* WELCOME CARD */}
 
           <section style={{
             ...panel,
-            minHeight: "210px",
+            minHeight: "190px",
             background: "linear-gradient(120deg,#0b1930,#142b4b,#091426)",
             display: "flex",
             alignItems: "center",
@@ -682,51 +634,45 @@ export default function PlayerDashboard() {
                   color: "white",
                   fontSize: "18px",
                   overflowWrap: "anywhere"
-                }}>{player?.player_name || "PLAYER NAME"}</h2>
+                }}>
+                  {player?.player_name || "PLAYER NAME"}
+                </h2>
 
                 <p style={{
                   color: gold,
                   fontWeight: "bold",
                   margin: "5px 0 0",
                   fontSize: "14px"
-                }}>SEASON {season} {group ? `· GROUP ${group}` : ""}</p>
+                }}>
+                  SEASON {season} {group ? `· GROUP ${group}` : ""}
+                </p>
               </div>
             </div>
 
-            <div style={{ textAlign: "center", flexShrink: 0 }}>
-              <div style={{
-                border: "4px solid #f3c82d",
-                borderRadius: "50%",
-                width: "105px",
-                height: "105px",
-                overflow: "hidden",
-                background: "#17243a",
-                display: "grid",
-                placeItems: "center",
-                fontSize: "48px",
-                boxShadow: "0 0 18px #eabf37"
-              }}>
-                {player?.avatar_url ? (
-                  <img
-                    src={player.avatar_url}
-                    alt="Player"
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover"
-                    }}
-                  />
-                ) : "👤"}
-              </div>
-              <button
-                onClick={() => scrollToSection("profile", "PROFILE")}
-                style={{
-                  ...goldButton,
-                  padding: "7px 9px",
-                  fontSize: "10px",
-                  marginTop: "9px"
-                }}
-              >PROFILE</button>
+            <div style={{
+              border: "4px solid #f3c82d",
+              borderRadius: "50%",
+              width: "100px",
+              height: "100px",
+              overflow: "hidden",
+              background: "#17243a",
+              display: "grid",
+              placeItems: "center",
+              fontSize: "45px",
+              flexShrink: 0,
+              boxShadow: "0 0 18px #eabf37"
+            }}>
+              {player?.avatar_url ? (
+                <img
+                  src={player.avatar_url}
+                  alt="Player"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover"
+                  }}
+                />
+              ) : "👤"}
             </div>
           </section>
 
@@ -805,7 +751,9 @@ export default function PlayerDashboard() {
                 color: "#aaa",
                 textAlign: "center",
                 padding: "20px 0"
-              }}>No upcoming match scheduled yet.</p>
+              }}>
+                No upcoming match scheduled yet.
+              </p>
             )}
           </section>
 
@@ -868,44 +816,39 @@ export default function PlayerDashboard() {
 
             <div style={{
               display: "grid",
-              gridTemplateColumns: "repeat(4,minmax(0,1fr))",
-              gap: "7px",
+              gridTemplateColumns: "repeat(2,minmax(0,1fr))",
+              gap: "10px",
               marginTop: "15px"
             }}>
               {[
-                ["▦", "MY MATCHES", "fixtures"],
-                ["▥", "MY RESULTS", "result"],
-                ["◔", "MY STATISTICS", "stats"],
-                ["♟", "PLAYER DIRECTORY", "directory"]
+                ["🏅", "RESULT", "result"],
+                ["📊", "POINT TABLE", "points"],
+                ["📋", "MY REGISTRATION", "registration"],
+                ["🔔", "NOTIFICATIONS", "notifications"]
               ].map(([icon, label, target]) => (
                 <button
                   key={target}
-                  onClick={() => {
-                    if (target === "fixtures") scrollToSection("fixtures", "MATCHES");
-                    else if (target === "result") openSection("result");
-                    else if (target === "stats") scrollToSection("stats", "STATS");
-                    else router.push("/player-directory");
-                  }}
+                  onClick={() => openSection(target)}
                   style={{
                     background: "linear-gradient(145deg,#182943,#081326)",
                     border: "1px solid #e1b92e",
                     borderRadius: "13px",
-                    minHeight: "95px",
-                    padding: "9px 3px",
+                    minHeight: "80px",
+                    padding: "12px",
                     color: "white",
-                    cursor: "pointer"
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    textAlign: "left"
                   }}
                 >
-                  <div style={{
+                  <span style={{
                     color: gold,
-                    fontSize: "27px",
-                    fontWeight: "bold"
-                  }}>{icon}</div>
-                  <b style={{
-                    display: "block",
-                    fontSize: "9px",
-                    lineHeight: "1.3"
-                  }}>{label}</b>
+                    fontSize: "27px"
+                  }}>{icon}</span>
+                  <b style={{ fontSize: "11px" }}>{label}</b>
+                  <span style={{ marginLeft: "auto", color: gold }}>›</span>
                 </button>
               ))}
             </div>
@@ -938,9 +881,8 @@ export default function PlayerDashboard() {
                   <p style={{
                     fontSize: "10px",
                     overflowWrap: "anywhere"
-                  }}>
-                    {match.player1_name}
-                  </p>
+                  }}>{match.player1_name}</p>
+
                   <h2 style={{
                     color: "#4ade80",
                     margin: "4px 0",
@@ -948,12 +890,11 @@ export default function PlayerDashboard() {
                   }}>
                     {match.player1_score} - {match.player2_score}
                   </h2>
+
                   <p style={{
                     fontSize: "10px",
                     overflowWrap: "anywhere"
-                  }}>
-                    {match.player2_name}
-                  </p>
+                  }}>{match.player2_name}</p>
                 </div>
               ))}
 
@@ -1005,15 +946,12 @@ export default function PlayerDashboard() {
 
               {notifications.length === 0 && (
                 <p style={{ color: "#aaa", fontSize: "11px" }}>
-                  No notifications loaded.
+                  No notifications yet.
                 </p>
               )}
 
               <button
-                onClick={() => {
-                  setActiveSection("notifications");
-                  loadNotifications();
-                }}
+                onClick={() => openSection("notifications")}
                 style={{
                   color: gold,
                   background: "transparent",
@@ -1024,225 +962,6 @@ export default function PlayerDashboard() {
               >See All ›</button>
             </section>
           </div>
-
-          {/* PLAYER PROFILE */}
-
-          <section id="profile" style={{
-            ...panel,
-            scrollMarginTop: "15px"
-          }}>
-            <h2 style={{ color: gold, marginTop: 0 }}>👤 PLAYER PROFILE</h2>
-
-            <div style={{ textAlign: "center" }}>
-              {player?.avatar_url ? (
-                <img
-                  src={player.avatar_url}
-                  alt="Player Profile"
-                  style={{
-                    width: "105px",
-                    height: "105px",
-                    borderRadius: "50%",
-                    objectFit: "cover",
-                    border: "3px solid #ffd12f"
-                  }}
-                />
-              ) : (
-                <div style={{
-                  width: "105px",
-                  height: "105px",
-                  borderRadius: "50%",
-                  background: "#17243a",
-                  border: "3px solid #ffd12f",
-                  display: "grid",
-                  placeItems: "center",
-                  margin: "auto",
-                  fontSize: "42px"
-                }}>👤</div>
-              )}
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleAvatarUpload}
-                style={{ display: "none" }}
-              />
-
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={avatarLoading}
-                style={{ ...goldButton, marginTop: "12px" }}
-              >
-                {avatarLoading ? "UPLOADING..." : "📷 CHANGE PHOTO"}
-              </button>
-
-              <p style={{ color: "#aaa", fontSize: "11px" }}>
-                JPG, PNG or WEBP • Maximum 2 MB
-              </p>
-
-              {avatarMessage && (
-                <p style={{ color: "#4ade80", fontSize: "12px" }}>
-                  {avatarMessage}
-                </p>
-              )}
-            </div>
-
-            {[
-              ["PLAYER NAME", player?.player_name],
-              ["DISTRICT", player?.district],
-              ["PHONE", player?.phone_number],
-              ["TEAM", player?.team_name],
-              ["eFOOTBALL ID", player?.efootball_user_id]
-            ].map(([label, value]) => (
-              <div key={label} style={{
-                display: "flex",
-                justifyContent: "space-between",
-                gap: "10px",
-                padding: "12px 4px",
-                borderBottom: "1px solid #35445a"
-              }}>
-                <span style={{ color: "#aab5c5", fontSize: "12px" }}>
-                  {label}
-                </span>
-                <b style={{
-                  fontSize: "12px",
-                  textAlign: "right",
-                  overflowWrap: "anywhere"
-                }}>{value || "-"}</b>
-              </div>
-            ))}
-          </section>
-
-          {/* GROUP POINTS TABLE */}
-
-          <section style={panel}>
-            <h2 style={{ color: gold, marginTop: 0 }}>📊 GROUP POINTS TABLE</h2>
-
-            {standing ? (
-              <>
-                <h1 style={{
-                  color: gold,
-                  fontSize: "48px",
-                  textAlign: "center"
-                }}>#{standing.position}</h1>
-
-                <p style={{ color: "#aaa", textAlign: "center" }}>
-                  Season {season} • Group {group}
-                </p>
-
-                <div style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(3,1fr)",
-                  gap: "8px"
-                }}>
-                  {[
-                    ["PLAYED", standing.P],
-                    ["WIN", standing.W],
-                    ["DRAW", standing.D],
-                    ["LOSS", standing.L],
-                    ["GF", standing.GF],
-                    ["GA", standing.GA],
-                    ["GD", standing.GD],
-                    ["POINTS", standing.PTS]
-                  ].map(([label, value]) => (
-                    <div key={label} style={{
-                      background: "#142541",
-                      padding: "12px 5px",
-                      borderRadius: "9px",
-                      textAlign: "center"
-                    }}>
-                      <small style={{ color: "#aaa" }}>{label}</small>
-                      <h2 style={{ color: gold, margin: "5px 0" }}>
-                        {value ?? 0}
-                      </h2>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <p style={{ color: "#aaa" }}>
-                এখনো কোনো প্রকাশিত ফলাফল নেই।
-              </p>
-            )}
-
-            <button
-              onClick={() => router.push("/points-table")}
-              style={{ ...goldButton, width: "100%", marginTop: "15px" }}
-            >
-              VIEW FULL POINTS TABLE →
-            </button>
-          </section>
-
-          {/* MATCH FIXTURES */}
-
-          <section id="fixtures" style={{
-            ...panel,
-            scrollMarginTop: "15px"
-          }}>
-            <h2 style={{ color: gold, marginTop: 0 }}>⚽ MY MATCH FIXTURES</h2>
-
-            {matches.length === 0 ? (
-              <p style={{ color: "#aaa" }}>No matches scheduled yet.</p>
-            ) : matches.map(match => {
-              const published =
-                match.status === "completed" &&
-                match.result_published === true &&
-                match.player1_score != null &&
-                match.player2_score != null;
-
-              return (
-                <div key={match.id} style={{
-                  background: "#10213b",
-                  border: "1px solid #70591c",
-                  borderRadius: "12px",
-                  padding: "14px",
-                  marginBottom: "12px"
-                }}>
-                  <p style={{
-                    color: gold,
-                    fontSize: "11px",
-                    textAlign: "center"
-                  }}>
-                    MATCH DAY {match.match_day} • MATCH NO {match.match_no}
-                  </p>
-
-                  <h3 style={{ textAlign: "center" }}>
-                    {match.player1_name}
-                  </h3>
-                  <h2 style={{
-                    color: gold,
-                    textAlign: "center"
-                  }}>VS</h2>
-                  <h3 style={{ textAlign: "center" }}>
-                    {match.player2_name}
-                  </h3>
-
-                  <p style={{
-                    color: "#aaa",
-                    textAlign: "center",
-                    fontSize: "12px"
-                  }}>
-                    Season {match.season || season} • Group {match.group_name}
-                    <br />
-                    Time: {match.match_time || "Not announced"}
-                  </p>
-
-                  {published && (
-                    <div style={{
-                      background: "#10351f",
-                      color: "#4ade80",
-                      padding: "11px",
-                      textAlign: "center",
-                      borderRadius: "8px",
-                      fontWeight: "bold"
-                    }}>
-                      RESULT: {match.player1_score} - {match.player2_score}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
         </>
       )}
 
@@ -1280,12 +999,19 @@ export default function PlayerDashboard() {
                 setActiveTab("HOME");
                 setMenuOpen(false);
                 window.scrollTo({ top: 0, behavior: "smooth" });
-              } else if (label === "MATCHES") {
-                scrollToSection("fixtures", "MATCHES");
               } else if (label === "STATS") {
-                scrollToSection("stats", "STATS");
+                setActiveTab("STATS");
+                document.getElementById("stats")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start"
+                });
               } else {
-                scrollToSection("profile", "PROFILE");
+                setActiveTab(label);
+                setError(
+                  label === "MATCHES"
+                    ? "MATCHES section will be added later."
+                    : "PROFILE section will be added later."
+                );
               }
             }}
             style={{
