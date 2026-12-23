@@ -39,19 +39,14 @@ export default function ForgotPasswordPage() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        "/api/player-password-reset/request",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            phone_number: cleanPhone,
-            new_password: password,
-          }),
-        }
-      );
+      const response = await fetch("/api/player-password-reset/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone_number: cleanPhone,
+          new_password: password,
+        }),
+      });
 
       const data = await response.json();
 
@@ -74,48 +69,32 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  const inputStyle =
-    "w-full rounded-xl border border-yellow-500/30 bg-[#080b12] py-4 pl-4 pr-14 text-white outline-none transition placeholder:text-gray-600 focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/20";
-
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#05070c] px-4 py-8">
+    <main className="reset-page">
+      <div className="glow glow-one"></div>
+      <div className="glow glow-two"></div>
 
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,#3b2b08_0%,#11100b_30%,#05070c_75%)]" />
-      <div className="absolute -left-24 -top-24 h-64 w-64 rounded-full bg-yellow-500/10 blur-3xl" />
-      <div className="absolute -bottom-24 -right-24 h-64 w-64 rounded-full bg-yellow-500/10 blur-3xl" />
+      <div className="reset-card">
+        <div className="gold-line"></div>
 
-      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-yellow-500/40 bg-[#10141d]/95 shadow-[0_0_45px_rgba(234,179,8,0.12)]">
-
-        <div className="h-1.5 w-full bg-gradient-to-r from-yellow-700 via-yellow-300 to-yellow-700" />
-
-        <div className="p-6 sm:p-8">
-
-          <div className="mb-8 text-center">
-            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl border border-yellow-400/50 bg-gradient-to-br from-yellow-500/20 to-yellow-900/20 shadow-lg">
-              <span className="text-3xl font-black italic text-yellow-400">
-                BPL
-              </span>
-            </div>
-
-            <h1 className="text-2xl font-black tracking-wider text-yellow-400 sm:text-3xl">
-              🏆 BPL PLAYER
-            </h1>
-
-            <h2 className="mt-2 text-xl font-black tracking-wider text-white">
-              PASSWORD RESET
-            </h2>
-
-            <div className="mx-auto mt-3 h-1 w-20 rounded-full bg-yellow-400" />
+        <div className="reset-content">
+          <div className="logo-box">
+            <span>🏆</span>
+            <strong>BPL</strong>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <h1>BPL PLAYER</h1>
+          <h2>PASSWORD RESET</h2>
 
-            {/* Phone */}
-            <div>
-              <label className="mb-2 block text-sm font-bold text-gray-200">
-                REGISTERED PHONE NUMBER
-              </label>
+          <div className="title-line"></div>
 
+          <p className="subtitle">
+            Reset your account password securely
+          </p>
+
+          <form onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label>REGISTERED PHONE NUMBER</label>
               <input
                 type="tel"
                 value={phone}
@@ -128,17 +107,12 @@ export default function ForgotPasswordPage() {
                 required
                 maxLength={14}
                 autoComplete="tel"
-                className={inputStyle}
               />
             </div>
 
-            {/* New Password */}
-            <div>
-              <label className="mb-2 block text-sm font-bold text-gray-200">
-                NEW PASSWORD
-              </label>
-
-              <div className="relative">
+            <div className="form-group">
+              <label>NEW PASSWORD</label>
+              <div className="password-wrap">
                 <input
                   type={showPassword ? "text" : "password"}
                   value={password}
@@ -151,26 +125,20 @@ export default function ForgotPasswordPage() {
                   minLength={8}
                   maxLength={72}
                   autoComplete="new-password"
-                  className={inputStyle}
                 />
-
                 <button
                   type="button"
+                  className="show-btn"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-yellow-400"
                 >
                   {showPassword ? "HIDE" : "SHOW"}
                 </button>
               </div>
             </div>
 
-            {/* Confirm Password */}
-            <div>
-              <label className="mb-2 block text-sm font-bold text-gray-200">
-                CONFIRM NEW PASSWORD
-              </label>
-
-              <div className="relative">
+            <div className="form-group">
+              <label>CONFIRM NEW PASSWORD</label>
+              <div className="password-wrap">
                 <input
                   type={showConfirm ? "text" : "password"}
                   value={confirmPassword}
@@ -183,24 +151,24 @@ export default function ForgotPasswordPage() {
                   minLength={8}
                   maxLength={72}
                   autoComplete="new-password"
-                  className={inputStyle}
                 />
-
                 <button
                   type="button"
+                  className="show-btn"
                   onClick={() => setShowConfirm(!showConfirm)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-yellow-400"
                 >
                   {showConfirm ? "HIDE" : "SHOW"}
                 </button>
               </div>
 
               {confirmPassword && (
-                <p className={`mt-2 text-xs ${
-                  password === confirmPassword
-                    ? "text-green-400"
-                    : "text-red-400"
-                }`}>
+                <p
+                  className={
+                    password === confirmPassword
+                      ? "match success-text"
+                      : "match error-text"
+                  }
+                >
                   {password === confirmPassword
                     ? "✓ Password matched"
                     : "✕ Password does not match"}
@@ -208,57 +176,338 @@ export default function ForgotPasswordPage() {
               )}
             </div>
 
-            {/* Error */}
-            {error && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm leading-6 text-red-400">
-                ⚠️ {error}
-              </div>
-            )}
+            {error && <div className="alert error-alert">⚠️ {error}</div>}
 
-            {/* Success */}
             {message && (
-              <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm leading-6 text-green-400">
-                ✅ {message}
-              </div>
+              <div className="alert success-alert">✅ {message}</div>
             )}
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-yellow-500 via-yellow-300 to-yellow-500 py-4 text-base font-black tracking-wider text-black shadow-lg shadow-yellow-500/20 transition hover:scale-[1.02] hover:shadow-yellow-400/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+              className="submit-btn"
             >
               {loading ? "SENDING REQUEST..." : "SUBMIT RESET REQUEST"}
             </button>
           </form>
 
-          {/* Back to Player Login */}
-          <Link
-            href="/player-login"
-            className="mt-6 flex w-full items-center justify-center rounded-xl border border-yellow-500/40 bg-yellow-500/5 py-3 text-sm font-bold text-yellow-400 transition hover:bg-yellow-500/10"
-          >
+          <Link href="/player-login" className="back-btn">
             ← BACK TO PLAYER LOGIN
           </Link>
 
-          {/* Back to Home */}
-          <Link
-            href="/"
-            className="mt-3 flex w-full items-center justify-center rounded-xl border border-yellow-500/40 bg-yellow-500/5 py-3 text-sm font-bold text-yellow-400 transition hover:bg-yellow-500/10"
-          >
+          <Link href="/" className="back-btn home-btn">
             ← BACK TO HOME
           </Link>
 
-          <div className="mt-8 border-t border-gray-800 pt-5 text-center">
-            <p className="text-xs font-bold tracking-widest text-yellow-500/80">
-              BALIA PREMIER LEAGUE
-            </p>
-            <p className="mt-2 text-[10px] tracking-wider text-gray-600">
-              OFFICIAL eFOOTBALL TOURNAMENT
-            </p>
+          <div className="footer">
+            <strong>BALIA PREMIER LEAGUE</strong>
+            <span>OFFICIAL eFOOTBALL TOURNAMENT</span>
           </div>
-
         </div>
       </div>
+
+      <style jsx>{`
+        * {
+          box-sizing: border-box;
+        }
+
+        .reset-page {
+          min-height: 100vh;
+          width: 100%;
+          padding: 30px 15px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+          overflow: hidden;
+          background:
+            radial-gradient(circle at 50% 5%, #49350c 0%, transparent 38%),
+            linear-gradient(145deg, #090b10, #030405 75%);
+          color: #fff;
+          font-family: Arial, sans-serif;
+        }
+
+        .glow {
+          position: absolute;
+          width: 230px;
+          height: 230px;
+          border-radius: 50%;
+          background: rgba(234, 179, 8, 0.12);
+          filter: blur(85px);
+          pointer-events: none;
+        }
+
+        .glow-one {
+          top: -100px;
+          left: -80px;
+        }
+
+        .glow-two {
+          bottom: -100px;
+          right: -80px;
+        }
+
+        .reset-card {
+          width: 100%;
+          max-width: 440px;
+          position: relative;
+          z-index: 1;
+          overflow: hidden;
+          border: 1px solid rgba(234, 179, 8, 0.55);
+          border-radius: 22px;
+          background: rgba(15, 19, 28, 0.97);
+          box-shadow: 0 0 45px rgba(234, 179, 8, 0.13);
+        }
+
+        .gold-line {
+          height: 5px;
+          background: linear-gradient(
+            90deg,
+            #9b6900,
+            #fff0a0,
+            #d99b00,
+            #fff0a0,
+            #9b6900
+          );
+        }
+
+        .reset-content {
+          padding: 30px 25px;
+          text-align: center;
+        }
+
+        .logo-box {
+          width: 76px;
+          height: 76px;
+          margin: 0 auto 14px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid #d9a928;
+          border-radius: 18px;
+          background: linear-gradient(145deg, #30240c, #15120a);
+          box-shadow: 0 0 20px rgba(234, 179, 8, 0.15);
+        }
+
+        .logo-box span {
+          font-size: 23px;
+        }
+
+        .logo-box strong {
+          color: #ffd45c;
+          font-size: 17px;
+          letter-spacing: 3px;
+        }
+
+        h1 {
+          margin: 0;
+          color: #ffd45c;
+          font-size: 27px;
+          font-weight: 900;
+          letter-spacing: 2px;
+        }
+
+        h2 {
+          margin: 9px 0 0;
+          color: white;
+          font-size: 20px;
+          font-weight: 800;
+          letter-spacing: 2px;
+        }
+
+        .title-line {
+          width: 65px;
+          height: 4px;
+          margin: 15px auto;
+          border-radius: 5px;
+          background: #eab308;
+        }
+
+        .subtitle {
+          margin: 0 0 26px;
+          color: #9299a7;
+          font-size: 12px;
+        }
+
+        .form-group {
+          margin-bottom: 19px;
+          text-align: left;
+        }
+
+        label {
+          display: block;
+          margin-bottom: 9px;
+          color: #e8e8e8;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 1px;
+        }
+
+        input {
+          width: 100%;
+          min-width: 0;
+          height: 51px;
+          padding: 0 14px;
+          border: 1px solid rgba(234, 179, 8, 0.32);
+          border-radius: 11px;
+          outline: none;
+          background: #080b12;
+          color: white;
+          font-size: 15px;
+          transition: 0.2s;
+        }
+
+        input::placeholder {
+          color: #737987;
+        }
+
+        input:focus {
+          border-color: #facc15;
+          box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.12);
+        }
+
+        .password-wrap {
+          display: flex;
+          position: relative;
+          align-items: center;
+        }
+
+        .password-wrap input {
+          padding-right: 75px;
+        }
+
+        .show-btn {
+          position: absolute;
+          right: 9px;
+          border: 0;
+          background: transparent;
+          color: #ffd34e;
+          font-size: 12px;
+          font-weight: 900;
+          cursor: pointer;
+        }
+
+        .match {
+          margin: 8px 0 0;
+          font-size: 12px;
+          font-weight: bold;
+        }
+
+        .success-text {
+          color: #4ade80;
+        }
+
+        .error-text {
+          color: #f87171;
+        }
+
+        .alert {
+          margin: 14px 0;
+          padding: 13px;
+          border-radius: 10px;
+          font-size: 13px;
+          line-height: 1.6;
+          text-align: left;
+          overflow-wrap: anywhere;
+        }
+
+        .error-alert {
+          border: 1px solid rgba(248, 113, 113, 0.4);
+          background: rgba(239, 68, 68, 0.1);
+          color: #fca5a5;
+        }
+
+        .success-alert {
+          border: 1px solid rgba(74, 222, 128, 0.4);
+          background: rgba(34, 197, 94, 0.1);
+          color: #86efac;
+        }
+
+        .submit-btn {
+          width: 100%;
+          min-height: 53px;
+          margin-top: 5px;
+          border: 0;
+          border-radius: 11px;
+          background: linear-gradient(100deg, #d99b08, #ffe17b, #d99b08);
+          color: #111;
+          font-size: 14px;
+          font-weight: 900;
+          letter-spacing: 0.7px;
+          cursor: pointer;
+          box-shadow: 0 5px 18px rgba(234, 179, 8, 0.18);
+          transition: 0.2s;
+        }
+
+        .submit-btn:hover {
+          filter: brightness(1.1);
+          transform: translateY(-1px);
+        }
+
+        .submit-btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+          transform: none;
+        }
+
+        .back-btn {
+          display: flex;
+          width: 100%;
+          min-height: 47px;
+          margin-top: 13px;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid rgba(234, 179, 8, 0.4);
+          border-radius: 10px;
+          background: rgba(234, 179, 8, 0.06);
+          color: #ffd34e;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.5px;
+          text-decoration: none;
+          transition: 0.2s;
+        }
+
+        .back-btn:hover {
+          background: rgba(234, 179, 8, 0.14);
+        }
+
+        .footer {
+          display: flex;
+          flex-direction: column;
+          gap: 9px;
+          margin-top: 27px;
+          padding-top: 19px;
+          border-top: 1px solid #292d36;
+        }
+
+        .footer strong {
+          color: #d9a928;
+          font-size: 11px;
+          letter-spacing: 2px;
+        }
+
+        .footer span {
+          color: #727987;
+          font-size: 9px;
+          letter-spacing: 1.2px;
+        }
+
+        @media (max-width: 380px) {
+          .reset-content {
+            padding: 25px 17px;
+          }
+
+          h1 {
+            font-size: 23px;
+          }
+
+          h2 {
+            font-size: 18px;
+          }
+        }
+      `}</style>
     </main>
   );
 }
