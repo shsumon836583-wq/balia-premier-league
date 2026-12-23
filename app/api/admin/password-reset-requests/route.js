@@ -1,7 +1,12 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { createHmac, timingSafeEqual } from "crypto";
+import {
+  createHmac,
+  timingSafeEqual,
+  createDecipheriv,
+  createHash,
+} from "crypto";
 
 export const runtime = "nodejs";
 
@@ -63,9 +68,41 @@ function getSupabase() {
   return createClient(url, key, {
     auth: {
       autoRefreshToken: false,
-      persistSession: false
-    }
+      persistSession: false,
+    },
   });
+}
+
+function decryptPassword(encryptedValue, secret) {
+  if (!encryptedValue || !secret) {
+    throw new Error("Encrypted password or secret missing.");
+  }
+
+  const parts = encryptedValue.split(".");
+
+  if (parts.length !== 3) {
+    throw new Error("Invalid encrypted password format.");
+  }
+
+  const [ivText, tagText, encryptedText] = parts;
+
+  const iv = Buffer.from(ivText, "base64url");
+  const authTag = Buffer.from(tagText, "base64url");
+  const encrypted = Buffer.from(encryptedText, "base64url");
+
+  if (iv.length !== 12 || authTag.length !== 16) {
+    throw new Error("Invalid encrypted password data.");
+  }
+
+  const key = createHash("sha256").update(secret).digest();
+
+  const decipher = createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAuthTag(authTag);
+
+  return Buffer.concat([
+    decipher.update(encrypted),
+    decipher.final(),
+  ]).toString("utf8");
 }
 
 // ADMIN: LOAD PASSWORD RESET REQUESTS
@@ -109,13 +146,13 @@ export async function GET(request) {
       id: item.id,
       player_id: item.player_id,
       player_name: item.players?.player_name || "Unknown Player",
-      phone_number: item.phone_number || item.players?.phone_number || "",
+      phone_number:
+        item.phone_number || item.players?.phone_number || "",
       status: item.status,
-      created_at: item.created_at
+      created_at: item.created_at,
     }));
 
     return NextResponse.json({ requests });
-
   } catch (error) {
     console.error("Admin password reset GET error:", error);
 
@@ -126,7 +163,7 @@ export async function GET(request) {
   }
 }
 
-// ADMIN: RESET PASSWORD OR REJECT REQUEST
+// ADMIN: APPROVE OR REJECT PASSWORD RESET REQUEST
 export async function PATCH(request) {
   if (!verifyAdmin(request)) {
     return NextResponse.json(
@@ -137,8 +174,7 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json();
-
-    const { request_id, action, new_password } = body;
+    const { request_id, action } = body;
 
     if (!request_id || !["reset", "reject"].includes(action)) {
       return NextResponse.json(
@@ -147,37 +183,25 @@ export async function PATCH(request) {
       );
     }
 
-    if (
-      action === "reset" &&
-      (
-        typeof new_password !== "string" ||
-        new_password.length < 8 ||
-        new_password.length > 72
-      )
-    ) {
-      return NextResponse.json(
-        { message: "Password must be between 8 and 72 characters." },
-        { status: 400 }
-      );
-    }
-
     const supabase = getSupabase();
 
-    const { data: resetRequest, error: requestError } = await supabase
-      .from("password_reset_requests")
-      .select(`
-        id,
-        player_id,
-        status,
-        players (
-          player_name,
-          auth_user_id,
+    const { data: resetRequest, error: requestError } =
+      await supabase
+        .from("password_reset_requests")
+        .select(`
+          id,
+          player_id,
           status,
-          payment_status
-        )
-      `)
-      .eq("id", request_id)
-      .maybeSingle();
+          pending_password_encrypted,
+          players (
+            player_name,
+            auth_user_id,
+            status,
+            payment_status
+          )
+        `)
+        .eq("id", request_id)
+        .maybeSingle();
 
     if (requestError || !resetRequest) {
       return NextResponse.json(
@@ -207,11 +231,40 @@ export async function PATCH(request) {
         );
       }
 
-      // Update password through Supabase Auth.
+      let newPassword;
+
+      try {
+        newPassword = decryptPassword(
+          resetRequest.pending_password_encrypted,
+          process.env.PASSWORD_RESET_ENCRYPTION_SECRET
+        );
+      } catch (error) {
+        console.error("Password decryption failed.");
+
+        return NextResponse.json(
+          {
+            message:
+              "নতুন Password পাওয়া যায়নি বা decrypt করা যাচ্ছে না। Player-কে আবার Reset Request পাঠাতে বলুন।",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        typeof newPassword !== "string" ||
+        newPassword.length < 8 ||
+        newPassword.length > 72
+      ) {
+        return NextResponse.json(
+          { message: "Invalid pending password." },
+          { status: 400 }
+        );
+      }
+
       const { error: passwordError } =
         await supabase.auth.admin.updateUserById(
           player.auth_user_id,
-          { password: new_password }
+          { password: newPassword }
         );
 
       if (passwordError) {
@@ -224,27 +277,30 @@ export async function PATCH(request) {
       }
     }
 
-    // Update request status.
-    const { data: updatedRequest, error: updateError } = await supabase
-      .from("password_reset_requests")
-      .update({
-        status: action === "reset" ? "approved" : "rejected",
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: process.env.ADMIN_USERNAME || "admin"
-      })
-      .eq("id", request_id)
-      .eq("status", "pending")
-      .select("id")
-      .maybeSingle();
+    // Mark request reviewed and remove encrypted password.
+    const { data: updatedRequest, error: updateError } =
+      await supabase
+        .from("password_reset_requests")
+        .update({
+          status: action === "reset" ? "approved" : "rejected",
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: process.env.ADMIN_USERNAME || "admin",
+          pending_password_encrypted: null,
+        })
+        .eq("id", request_id)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
 
     if (updateError || !updatedRequest) {
       console.error("Reset request status update error:", updateError);
 
       return NextResponse.json(
         {
-          message: action === "reset"
-            ? "Password may have changed, but request status could not be updated. Please check this request."
-            : "Could not update request status."
+          message:
+            action === "reset"
+              ? "Password may have changed, but request status could not be updated. Please check this request."
+              : "Could not update request status.",
         },
         { status: 500 }
       );
@@ -252,11 +308,11 @@ export async function PATCH(request) {
 
     return NextResponse.json({
       success: true,
-      message: action === "reset"
-        ? "Player password updated successfully!"
-        : "Password reset request rejected successfully."
+      message:
+        action === "reset"
+          ? "Player password updated successfully!"
+          : "Password reset request rejected successfully.",
     });
-
   } catch (error) {
     console.error("Admin password reset PATCH error:", error);
 
