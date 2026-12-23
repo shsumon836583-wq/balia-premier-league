@@ -81,6 +81,22 @@ export default function PlayerLogin() {
     fontSize: "15px"
   };
 
+  const linkButtonStyle = {
+    display: "block",
+    width: "100%",
+    padding: "13px",
+    background: "transparent",
+    color: "#d4af37",
+    border: "1px solid #d4af37",
+    borderRadius: "7px",
+    fontSize: "14px",
+    fontWeight: "bold",
+    textAlign: "center",
+    textDecoration: "none",
+    boxSizing: "border-box",
+    marginTop: "12px"
+  };
+
   return (
     <main style={{
       minHeight: "100vh",
@@ -98,8 +114,10 @@ export default function PlayerLogin() {
         padding: "25px",
         background: "#101010",
         border: "1px solid #d4af37",
-        borderRadius: "12px"
+        borderRadius: "12px",
+        boxSizing: "border-box"
       }}>
+
         <button
           type="button"
           onClick={handleBack}
@@ -133,6 +151,7 @@ export default function PlayerLogin() {
         </p>
 
         <form onSubmit={handleLogin}>
+
           <label>Phone Number</label>
 
           <input
@@ -155,24 +174,6 @@ export default function PlayerLogin() {
             required
           />
 
-          <div style={{
-            textAlign: "right",
-            marginTop: "-8px",
-            marginBottom: "18px"
-          }}>
-            <a
-              href="/forgot-password"
-              style={{
-                color: "#d4af37",
-                fontSize: "13px",
-                fontWeight: "bold",
-                textDecoration: "none"
-              }}
-            >
-              Forgot Password?
-            </a>
-          </div>
-
           <button
             type="submit"
             disabled={loading}
@@ -190,6 +191,7 @@ export default function PlayerLogin() {
           >
             {loading ? "LOGGING IN..." : "LOGIN"}
           </button>
+
         </form>
 
         {error && (
@@ -201,6 +203,33 @@ export default function PlayerLogin() {
             {error}
           </p>
         )}
+
+        <div style={{
+          marginTop: "22px",
+          borderTop: "1px solid #333",
+          paddingTop: "15px"
+        }}>
+
+          <a
+            href="/forgot-password"
+            style={linkButtonStyle}
+          >
+            🔐 FORGOT PASSWORD?
+          </a>
+
+          <a
+            href="/registration"
+            style={{
+              ...linkButtonStyle,
+              background: "linear-gradient(90deg,#b88b20,#f3d36b)",
+              color: "#080808",
+              border: "none"
+            }}
+          >
+            📝 NEW PLAYER? REGISTER NOW
+          </a>
+
+        </div>
 
         <p style={{
           textAlign: "center",
@@ -216,9 +245,10 @@ export default function PlayerLogin() {
           marginTop: "15px"
         }}>
           <a href="/" style={{ color: "#d4af37" }}>
-            ← Back to Registration
+            ← Back to Home
           </a>
         </p>
+
       </section>
     </main>
   );
