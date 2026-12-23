@@ -244,8 +244,6 @@ export default function PlayerDashboard() {
     );
   }
 
-  const latestNotifications = notifications.slice(0, 3);
-
   return (
     <main style={{
       minHeight: "100vh",
@@ -590,7 +588,7 @@ export default function PlayerDashboard() {
         </section>
       )}
 
-      {/* NEW DASHBOARD */}
+      {/* HOME DASHBOARD */}
 
       {!menuOpen && activeSection === "dashboard" && (
         <>
@@ -793,175 +791,6 @@ export default function PlayerDashboard() {
               </div>
             ))}
           </section>
-
-          {/* QUICK ACCESS */}
-
-          <section style={panel}>
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between"
-            }}>
-              <h2 style={{ margin: 0, fontSize: "19px" }}>⚡ QUICK ACCESS</h2>
-              <button
-                onClick={() => setMenuOpen(true)}
-                style={{
-                  color: gold,
-                  background: "transparent",
-                  border: "none",
-                  fontWeight: "bold"
-                }}
-              >See All ›</button>
-            </div>
-
-            <div style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(2,minmax(0,1fr))",
-              gap: "10px",
-              marginTop: "15px"
-            }}>
-              {[
-                ["🏅", "RESULT", "result"],
-                ["📊", "POINT TABLE", "points"],
-                ["📋", "MY REGISTRATION", "registration"],
-                ["🔔", "NOTIFICATIONS", "notifications"]
-              ].map(([icon, label, target]) => (
-                <button
-                  key={target}
-                  onClick={() => openSection(target)}
-                  style={{
-                    background: "linear-gradient(145deg,#182943,#081326)",
-                    border: "1px solid #e1b92e",
-                    borderRadius: "13px",
-                    minHeight: "80px",
-                    padding: "12px",
-                    color: "white",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    textAlign: "left"
-                  }}
-                >
-                  <span style={{
-                    color: gold,
-                    fontSize: "27px"
-                  }}>{icon}</span>
-                  <b style={{ fontSize: "11px" }}>{label}</b>
-                  <span style={{ marginLeft: "auto", color: gold }}>›</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* RECENT RESULTS + NOTIFICATIONS */}
-
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(2,minmax(0,1fr))",
-            gap: "9px"
-          }}>
-            <section style={{
-              ...panel,
-              padding: "12px",
-              marginBottom: "15px"
-            }}>
-              <h3 style={{
-                color: gold,
-                fontSize: "13px",
-                margin: "0 0 12px"
-              }}>🏆 RECENT RESULTS</h3>
-
-              {publishedResults.slice(0, 2).map(match => (
-                <div key={match.id} style={{
-                  textAlign: "center",
-                  borderBottom: "1px solid #35445a",
-                  padding: "8px 0"
-                }}>
-                  <p style={{
-                    fontSize: "10px",
-                    overflowWrap: "anywhere"
-                  }}>{match.player1_name}</p>
-
-                  <h2 style={{
-                    color: "#4ade80",
-                    margin: "4px 0",
-                    fontSize: "22px"
-                  }}>
-                    {match.player1_score} - {match.player2_score}
-                  </h2>
-
-                  <p style={{
-                    fontSize: "10px",
-                    overflowWrap: "anywhere"
-                  }}>{match.player2_name}</p>
-                </div>
-              ))}
-
-              {publishedResults.length === 0 && (
-                <p style={{ color: "#aaa", fontSize: "11px" }}>
-                  No published results yet.
-                </p>
-              )}
-
-              <button
-                onClick={() => openSection("result")}
-                style={{
-                  color: gold,
-                  background: "transparent",
-                  border: "none",
-                  fontSize: "11px",
-                  fontWeight: "bold"
-                }}
-              >See All ›</button>
-            </section>
-
-            <section style={{
-              ...panel,
-              padding: "12px",
-              marginBottom: "15px"
-            }}>
-              <h3 style={{
-                color: gold,
-                fontSize: "13px",
-                margin: "0 0 12px"
-              }}>🔔 LATEST NOTIFICATIONS</h3>
-
-              {latestNotifications.map(item => (
-                <div key={item.id} style={{
-                  borderBottom: "1px solid #35445a",
-                  padding: "7px 0"
-                }}>
-                  <b style={{
-                    color: "#fff",
-                    fontSize: "11px"
-                  }}>{item.title}</b>
-                  <p style={{
-                    color: "#aaa",
-                    fontSize: "10px",
-                    lineHeight: 1.4
-                  }}>{item.message}</p>
-                </div>
-              ))}
-
-              {notifications.length === 0 && (
-                <p style={{ color: "#aaa", fontSize: "11px" }}>
-                  No notifications yet.
-                </p>
-              )}
-
-              <button
-                onClick={() => openSection("notifications")}
-                style={{
-                  color: gold,
-                  background: "transparent",
-                  border: "none",
-                  fontSize: "11px",
-                  fontWeight: "bold"
-                }}
-              >See All ›</button>
-            </section>
-          </div>
         </>
       )}
 
